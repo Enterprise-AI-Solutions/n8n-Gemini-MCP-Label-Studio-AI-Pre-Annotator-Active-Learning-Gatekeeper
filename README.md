@@ -74,6 +74,15 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
 
 ---
 
+## `dry_run_mode` Explained (`true` vs. `false`) — Manual & Webhook Flows
+
+| Setting | Behavior on Manual Trigger & Intake Webhook (`POST /ai-preannotate-eval`) | Label Studio Required? | Cluster 5 Callback Webhook (`POST /label-studio-feedback`) |
+| :--- | :--- | :---: | :--- |
+| **`dry_run_mode: true`** *(Default)* | Runs Gemini AI + Type-Safe Eval Gate. High-confidence items (`>= 0.80`) go to **`Set Auto-Approved Data`**. Uncertain items (`< 0.80`) go to **`Set Dry-Run Preview Data`** and return `DRY_RUN_QUEUED_FOR_HUMAN_REVIEW` with the exact `label_studio_payload` preview. | **No** | Can still be tested standalone by sending a sample `ANNOTATION_CREATED` JSON `POST` via PowerShell/`curl`/Postman. |
+| **`dry_run_mode: false`** *(Live Mode)* | Uncertain items (`< 0.80`) route to **`Post Pre-Annotation to Label Studio`** (`POST {label_studio_url}/api/projects/{id}/import`), creating a live task in Label Studio with Gemini's pre-selected `category` & `severity`. | **Yes** | Fires **automatically** from Label Studio when a human reviewer verifies/fixes the label and clicks **Submit**. |
+
+---
+
 ## Going Live with Label Studio (Closed-Loop Active Learning)
 
 1. **Start Label Studio** (via Docker, included [`docker-compose.yml`](./docker-compose.yml), `pip install label-studio`, or Label Studio Cloud):
@@ -110,7 +119,59 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
    * `label_studio_api_key`: `<YOUR_LEGACY_TOKEN>`
 5. **Connect Label Studio's Return Webhook (Cluster 5):**
    * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` and enable **`Annotation Created`**.
-   * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (which can optionally trigger **OpenAI Fine-Tuning**, **Hugging Face AutoTrain**, **Vertex AI**, or a **local Python/Ollama LoRA** endpoint).
+   * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
+
+---
+
+## Optional: Trigger ML/LLM Fine-Tuning (Step-by-Step + Examples)
+
+In Cluster 5, **`Compute AI vs Human Diff (JSONL)`** outputs a standardized chat fine-tuning object:
+```json
+{
+  "messages": [
+    { "role": "user", "content": "Unusual odor noticed near Storage Bay 3..." },
+    { "role": "assistant", "content": "{\"category\":\"Safety_Incident\",\"severity\":\"High\"}" }
+  ]
+}
+```
+The **`Optional: Trigger ML/LLM Fine-Tuning`** node is **deactivated by default** so 1-click testing never fails. To enable automated training:
+
+1. Right-click **`Optional: Trigger ML/LLM Fine-Tuning`** -> **Activate**.
+2. *(Recommended for production)* Accumulate at least **50–100+ verified JSONL entries** (e.g., appending each `fine_tuning_jsonl_entry` to a Google Sheet, S3, or local `.jsonl` file) before launching a training job.
+3. Configure **`Optional: Trigger ML/LLM Fine-Tuning`** for your chosen platform:
+
+### Option A: OpenAI Fine-Tuning API
+* **Step 1:** Upload your accumulated `.jsonl` file to `POST https://api.openai.com/v1/files` (`purpose: "fine-tune"`) to get `file-abc123`.
+* **Step 2:** Set **`Optional: Trigger ML/LLM Fine-Tuning`** to:
+  * **URL:** `https://api.openai.com/v1/fine_tuning/jobs`
+  * **Header:** `Authorization: Bearer <OPENAI_API_KEY>`
+  * **JSON Body:**
+    ```json
+    {
+      "model": "gpt-4o-mini-2024-07-18",
+      "training_file": "file-abc123"
+    }
+    ```
+
+### Option B: Google Vertex AI (Gemini Supervised Tuning)
+* **URL:** `https://us-central1-aiplatform.googleapis.com/v1/projects/<PROJECT_ID>/locations/us-central1/tuningJobs`
+* **Header:** `Authorization: Bearer <GCP_OAUTH_TOKEN>`
+* **JSON Body:**
+  ```json
+  {
+    "baseModel": "gemini-2.5-flash",
+    "supervisedTuningSpec": {
+      "trainingDatasetUri": "gs://<YOUR_BUCKET>/training_data.jsonl"
+    },
+    "tunedModelDisplayName": "incident-preannotator-v1"
+  }
+  ```
+
+### Option C: Hugging Face AutoTrain / Hub Dataset
+* Append each `fine_tuning_jsonl_entry` to your Hugging Face Dataset repository via the Hub API, or trigger an AutoTrain space/job webhook (`POST https://api.autotrain.huggingface.co/...`) with your `HF_TOKEN`.
+
+### Option D: Local Python / Ollama / Unsloth LoRA Microservice
+* Run a lightweight FastAPI server on your GPU machine (`http://host.docker.internal:8000/train`) that appends each incoming `fine_tuning_jsonl_entry` to `dataset.jsonl` and triggers an **Unsloth / QLoRA** script once `N` new human corrections are collected, then exports the GGUF weights to **Ollama** (`ollama create incident-classifier -f Modelfile`).
 
 ---
 
