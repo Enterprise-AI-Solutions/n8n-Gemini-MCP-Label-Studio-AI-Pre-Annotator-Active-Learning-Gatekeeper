@@ -95,6 +95,8 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
 
 ## `dry_run_mode` Explained (`true` vs. `false`) — Manual & Webhook Flows
 
+> **Where to change `dry_run_mode`:** Always open **`Set Configuration Fields`** in **Cluster 1 (Trigger & Batch Intake)** and change `dry_run_mode` there (`true` or `false`). Do **not** edit the condition inside `If Not Dry Run Mode` (Cluster 4)—that node only reads the value coming from Cluster 1.
+
 | Setting | Behavior on Manual Trigger & Intake Webhook (`POST /ai-preannotate-eval`) | Label Studio Required? | Cluster 5 Callback Webhook (`POST /label-studio-feedback`) |
 | :--- | :--- | :---: | :--- |
 | **`dry_run_mode: true`** *(Default)* | Runs Gemini AI + Type-Safe Eval Gate. High-confidence items (`>= 0.80`) go to **`Set Auto-Approved Data`**. Uncertain items (`< 0.80`) go to **`Set Dry-Run Preview Data`** and return `DRY_RUN_QUEUED_FOR_HUMAN_REVIEW` with the exact `label_studio_payload` preview. | **No** | Can still be tested standalone by sending a sample `ANNOTATION_CREATED` JSON `POST` via PowerShell/`curl`/Postman. |
@@ -104,7 +106,17 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
 
 ## Going Live with Label Studio (Closed-Loop Active Learning)
 
-1. **Start Label Studio** (via Docker, included [`docker-compose.yml`](./docker-compose.yml), `pip install label-studio`, or Label Studio Cloud):
+### Label Studio (`labelstud.io`) vs. HumanSignal (`app.heartex.com`) — Which One Should You Use?
+Many first-time users notice two different websites and get confused—they are the **same product** from the same company (originally **Heartex**, now rebranded to **HumanSignal**):
+
+| Edition | Website / Repo | Cost & Hosting | `label_studio_url` in Cluster 1 (`Set Configuration Fields`) |
+| :--- | :--- | :--- | :--- |
+| **Label Studio Open Source** *(Recommended for local dev)* | [`labelstud.io`](https://labelstud.io/) / [`HumanSignal/label-studio`](https://github.com/HumanSignal/label-studio) | **100% Free** (self-hosted on your machine via Docker, `docker-compose`, or `pip`) | `http://host.docker.internal:8080` *(if n8n is in Docker)* or `http://localhost:8080` |
+| **HumanSignal / Label Studio Cloud** | [`app.heartex.com`](https://app.heartex.com/) | **Managed Cloud** (14-day Starter Cloud free trial, then paid) | `https://app.heartex.com` *(no Docker needed; works directly with public/cloud n8n)* |
+
+Both editions use the **exact same REST API**, Labeling Interface XML, and Legacy Token authentication.
+
+1. **Start Label Studio** (via Docker, included [`docker-compose.yml`](./docker-compose.yml), `pip install label-studio`, or sign in at [`app.heartex.com`](https://app.heartex.com/)):
    ```powershell
    docker run -d --name label-studio -p 8080:8080 heartexlabs/label-studio:latest
    ```
@@ -129,15 +141,20 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
      </Choices>
    </View>
    ```
-3. **Enable & Copy Your Legacy Token:**
-   * In Label Studio: **Organization -> Settings -> Legacy Tokens (Enable)** -> **Account & Settings -> Legacy Token**.
-4. **Update `Set Configuration Fields` in n8n:**
+3. **Enable & Copy Your Legacy Token (Required!):**
+   * In Label Studio / HumanSignal: **Organization -> Settings -> Legacy Tokens (Enable)** -> **Account & Settings -> Legacy Token**.
+4. **Update `Set Configuration Fields` in Cluster 1 (`n8n`):**
    * `dry_run_mode`: `false`
-   * `label_studio_url`: `http://host.docker.internal:8080` *(when n8n runs in Docker)*
-   * `label_studio_project_id`: `1`
+   * `label_studio_url`: `http://host.docker.internal:8080` *(local Docker)* or `https://app.heartex.com` *(HumanSignal Cloud)*
+   * `label_studio_project_id`: `1` *(check your project URL `/projects/<ID>/`)*
    * `label_studio_api_key`: `<YOUR_LEGACY_TOKEN>`
+
+> **Troubleshooting `Authorization failed — Invalid token.` in `Post Pre-Annotation to Label Studio`:**
+> If you see **`Authorization failed - please check your credentials / Invalid token.`** (even with `dry_run_mode: false`), you pasted Label Studio's newer **Personal Access Token (JWT)** starting with `eyJhbGci...` instead of the **Legacy Token**.
+> * **Fix:** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**.
+> * **Note:** Keep the header format in `Post Pre-Annotation to Label Studio` as `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` (do not change `Token` to `Bearer`).
 5. **Connect Label Studio's Return Webhook (Cluster 5):**
-   * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` and enable **`Annotation Created`**.
+   * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` *(or your public n8n URL if using `app.heartex.com`)* and enable **`Annotation Created`**.
    * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
 
 ---
