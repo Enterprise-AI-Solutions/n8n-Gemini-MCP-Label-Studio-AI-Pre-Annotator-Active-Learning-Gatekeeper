@@ -1,6 +1,8 @@
 # n8n AI Pre-Annotator & Active Learning Gatekeeper (Gemini + MCP + Label Studio)
 
-![n8n AI Pre-Annotator & Active Learning Gatekeeper](./assets/youtube-thumbnail.jpg)
+[![Watch the Full Walkthrough on YouTube](./assets/youtube-thumbnail.jpg)](https://youtu.be/IqAd5MVojFo)
+
+> Click the thumbnail above to watch the 7-minute walkthrough on YouTube (`https://youtu.be/IqAd5MVojFo`). GitHub Markdown does not render inline `<iframe>` video players like n8n's canvas (`@[youtube](IqAd5MVojFo)`), so a clickable thumbnail is used here.
 
 [![n8n Template](https://img.shields.io/badge/n8n%20Official%20Template-%2324298-FF6D5A?style=for-the-badge)](https://n8n.io/workflows/24298)
 [![YouTube Walkthrough](https://img.shields.io/badge/YouTube-Walkthrough-red?style=for-the-badge&logo=youtube)](https://youtu.be/IqAd5MVojFo)
@@ -194,8 +196,13 @@ The **`Optional: Trigger ML/LLM Fine-Tuning`** node is **deactivated by default*
 
 ## Execution Previews
 
+### Published n8n Template (with Embedded YouTube Player)
+![Published n8n Template with Embedded YouTube Player](./assets/published-n8n-template.jpg)
+
 ### Manual Batch Execution
 ![Manual Trigger Execution](./assets/manual-trigger-execution.jpg)
 
 ### Webhook Trigger Execution
 ![Webhook Trigger Execution](./assets/webhook-trigger-execution.jpg)
+
+> **Note:** The Manual and Webhook execution screenshots above were captured prior to adding the YouTube embed (`@[youtube](IqAd5MVojFo)`) to the Overview sticky note, while the published n8n template preview at the top of this section shows the final live canvas with the embedded player.
