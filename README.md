@@ -100,7 +100,9 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
      > * **Fix A (Local Docker):** Start Label Studio with `-e SSRF_PROTECTION_ENABLED=false` (already included in [`docker-compose.yml`](./docker-compose.yml)).
      > * **Fix B (No container restart):** Expose n8n via `ngrok http 5678` or `cloudflared tunnel --url http://localhost:5678` and paste `https://<your-tunnel-url>/webhook/label-studio-feedback`.
   4. Enable **Send Payload** and select **`Annotation Created`** (`ANNOTATION_CREATED`), then save.
-  5. **Execute from Label Studio:** Open any task in Label Studio, verify/edit the AI pre-annotation, and click **Submit**. Label Studio immediately `POST`s the human annotation to n8n and executes **Cluster 5** (`Label Studio Feedback Webhook` -> `Compute AI vs Human Diff (JSONL)` -> `Optional: Trigger ML/LLM Fine-Tuning`). Check n8n's **Executions** tab to view the run.
+  5. **Execute from Label Studio:** Open any task in Label Studio, verify/edit the AI pre-annotation, and click **Submit**.
+     * **Production / Background Mode (`/webhook/label-studio-feedback`):** With the workflow Published/Active, Cluster 5 runs automatically in the background—open n8n's **Executions** tab to view the run (it will not light up green on the Editor canvas).
+     * **Live Green Editor Canvas Testing (`/webhook-test/label-studio-feedback`):** To watch Cluster 5 turn green live on the Editor canvas, temporarily change the Label Studio webhook URL to `http://host.docker.internal:5678/webhook-test/label-studio-feedback`, click **Listen for test event** on **`Label Studio Feedback Webhook`** in n8n, and click **Submit** in Label Studio. Switch the URL back to `/webhook/label-studio-feedback` when finished.
   * *(Optional — Trigger Cluster 1 from Label Studio:)* You can also add a Label Studio webhook for **`Tasks Created`** (`TASKS_CREATED`) pointing to `http://host.docker.internal:5678/webhook/ai-preannotate-eval` if you want new tasks uploaded directly in Label Studio to trigger the main AI pre-annotation flow (normalize `tasks[].data.text` into `text` or `records` in `Prepare & Split Batch Items`).
 * **Test URL** *(while clicking Listen / Execute in Editor)*: `http://localhost:5678/webhook-test/label-studio-feedback`
 * **Standalone Test (without Label Studio — `curl` / PowerShell / Postman):**
@@ -259,6 +261,9 @@ The **`Optional: Trigger ML/LLM Fine-Tuning`** node is **deactivated by default*
 
 ### Published n8n Template (with Embedded YouTube Player)
 ![Published n8n Template with Embedded YouTube Player](./assets/published-n8n-template.jpg)
+
+### Full Workflow Canvas (Editor View with Embedded YouTube Player)
+![Full Workflow Canvas with Embedded YouTube Player](./assets/canvas-with-youtube-embed.jpg)
 
 ### Manual Batch Execution
 ![Manual Trigger Execution](./assets/manual-trigger-execution.jpg)
