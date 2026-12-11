@@ -42,14 +42,31 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
 
 ---
 
-## Triggers & How to Invoke Them
+## Triggers & How Data Flows (Mock vs. Live Production)
 
-### 1. Manual Trigger (`When Manually Triggered`)
-* Click **Execute** in the n8n Editor to run the 2 built-in mock incidents (`INC-2026-0042` & `INC-2026-0043`).
+### 1. Manual Trigger (`When Manually Triggered`) — Customizing Mock Data
+* Clicking **Execute** runs the workflow using pre-loaded mock data so anyone can test without connecting external apps.
+* **Where to edit the mock data:** Open **`Prepare & Split Batch Items`** (Code node in Cluster 1) and edit the `mockBatch` array to match your own domain (e.g., clinic triage notes, support tickets, or QA logs):
+  ```javascript
+  const mockBatch = [
+    {
+      sample_id: 'YOUR-ID-001',
+      raw_text: 'Paste your own domain text or incident record here.'
+    },
+    {
+      sample_id: 'YOUR-ID-002',
+      raw_text: 'Paste an ambiguous edge-case record here to test HITL routing.'
+    }
+  ];
+  ```
 
-### 2. Webhook Trigger (`When Webhook Triggered`)
+### 2. Webhook Trigger (`When Webhook Triggered`) — Live Server / External System Data
+* In production, **no mock data is used**—whenever your live server, CRM (HubSpot/Salesforce/Zoho), ITSM (ServiceNow/Jira), or custom app sends a `POST` request with `text` or `records`, `Prepare & Split Batch Items` automatically bypasses `mockBatch` and processes your live payload.
 * **Test URL** *(while listening in Editor)*: `http://localhost:5678/webhook-test/ai-preannotate-eval`
-* **Production URL** *(when workflow is Published/Active)*: `http://localhost:5678/webhook/ai-preannotate-eval`
+* **Production URL** *(when workflow is Published/Active)*: `https://<your-n8n-domain>/webhook/ai-preannotate-eval`
+* **Supported Live Payloads:**
+  * **Single Record:** `{"sample_id": "TICKET-1042", "text": "..."}`
+  * **Batch Records:** `{"records": [{"sample_id": "T-1", "text": "..."}, {"sample_id": "T-2", "text": "..."}]}`
 
 * **curl (macOS / Linux / Git Bash):**
   ```bash
