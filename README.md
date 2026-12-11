@@ -150,23 +150,8 @@ Both editions use the **exact same REST API**, Labeling Interface XML, and Legac
    * `label_studio_api_key`: `<YOUR_LEGACY_TOKEN>`
 
 > **Troubleshooting `Authorization failed — Invalid token.` in `Post Pre-Annotation to Label Studio`:**
-> If you see **`Authorization failed - please check your credentials / Invalid token.`** (even with `dry_run_mode: false`), you pasted Label Studio's newer **Personal Access Token (JWT)** starting with `eyJhbGci...` instead of the **Legacy Token**.
-> * **Quick Fix (Legacy Token):** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**, keeping `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` in the header.
->
-> #### Legacy Token vs. Personal Access Token (JWT) — Which Scenario to Use?
->
-> | Token Type | When to Use | Header Format | Notes |
-> | :--- | :--- | :--- | :--- |
-> | **Legacy Token** *(Default in this template)* | Fast setup, local Docker, or when a single static API key is allowed by your org | `Authorization: Token <legacy_token>` | Does not expire automatically; works directly in `Post Pre-Annotation to Label Studio`. |
-> | **Personal Access Token (JWT, `eyJ...`)** | Enterprise security policies where **Legacy Tokens are disabled**, or automated pipelines requiring rotating short-lived JWTs | `Authorization: Bearer <access_token>` | The token shown in **Account & Settings -> Personal Access Token** is a **Refresh Token**, not a direct API key. You must exchange it first via `/api/token/refresh`. |
->
-> **How to use a Personal Access Token (JWT) in n8n (2-Step Exchange):**
-> 1. Add an **HTTP Request** node right before `Post Pre-Annotation to Label Studio`:
->    * **Method:** `POST`
->    * **URL:** `{{ $('Set Configuration Fields').first().json.label_studio_url }}/api/token/refresh`
->    * **Body (JSON):** `{{ JSON.stringify({ refresh: $('Set Configuration Fields').first().json.label_studio_api_key }) }}`
->    * This returns `{"access": "eyJ..."}` (short-lived access token).
-> 2. In **`Post Pre-Annotation to Label Studio`**, change the `Authorization` header value from `Token ...` to `Bearer {{ $json.access }}` and update the Body (JSON) to `{{ JSON.stringify([$('If Not Dry Run Mode').item.json.label_studio_payload]) }}`.
+> If you see **`Authorization failed - please check your credentials / Invalid token.`** (even with `dry_run_mode: false`), you pasted Label Studio's newer **Personal Access Token (`eyJhbGci...`)** instead of the **Legacy Token**.
+> * **Fix:** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**, keeping `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` in the header.
 5. **Connect Label Studio's Return Webhook (Cluster 5):**
    * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` *(or your public n8n URL if using `app.heartex.com`)* and enable **`Annotation Created`**.
    * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
