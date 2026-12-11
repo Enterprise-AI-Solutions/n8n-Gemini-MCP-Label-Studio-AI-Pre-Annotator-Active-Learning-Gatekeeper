@@ -1,0 +1,862 @@
+{
+  "name": "n8n AI Pre-Annotator & Active Learning Gatekeeper (n8n + Gemini + MCP + Label Studio) (JWT Personal Access Token)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## n8n AI Pre-Annotator & Active Learning Gatekeeper (n8n + Gemini + MCP + Label Studio)\n\n### What is Label Studio?\n\n[Label Studio](https://labelstud.io) | [Label Studio GitHub](https://github.com/HumanSignal/label-studio) — the leading open-source **Human-in-the-Loop (HITL)** labeling & RLHF platform. AI models should never auto-approve uncertain records blindly: Gemini pre-annotates records, Type-Safe validation scores them, high-confidence items (`>= 0.80`) auto-approve, and uncertain items go to Label Studio for 1-click human review.\n\n### How to Run Label Studio (Optional for Live Mode)\n\n- **Docker:** `docker run -d --name label-studio -p 8080:8080 heartexlabs/label-studio:latest`\n- **Docker Compose / Python / Cloud:** See the official GitHub repo for `docker compose`, `pip install label-studio`, or Cloud.\n- **Legacy Token:** In Label Studio, enable **Organization -> Settings -> Legacy Tokens**, then copy your token from **Account & Settings -> Legacy Token**.\n\n### How it works\n\n1. **Cluster 1:** Manual batch (2 mock items) or `POST` webhook.\n2. **Cluster 2:** `Pre-Annotation AI Agent` (v3) + **Gemini 3 Flash** + optional **MCP Client** + **Structured Output Parser**.\n3. **Cluster 3:** Type-safe validation, `eval_score`, severity & confidence gates.\n4. **Cluster 4 -> Cluster 5:** Cluster 4 queues uncertain tasks in Label Studio; when a human clicks **Submit** in Label Studio, `ANNOTATION_CREATED` fires back to Cluster 5.\n\n### Setup steps\n\n- Select your **Google Gemini** credential in `Gemini Chat Model AI`.\n- Click **Execute** immediately (`dry_run_mode: true` is enabled by default for 1-click testing without Label Studio).\n- For live Label Studio, set `dry_run_mode: false`, `label_studio_url` (`http://host.docker.internal:8080` from Docker), and `label_studio_api_key`.\n\n### Video Walkthrough\n\n@[youtube](IqAd5MVojFo)",
+        "height": 1220,
+        "width": 520
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -260
+      ],
+      "id": "sticky-overview-001",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Batch Intake\n\nStarts from manual test (2 mock records) or production POST webhook, loads shared config, and splits records.\n\n**Webhook Test (`POST /webhook-test/ai-preannotate-eval`):**\n- **curl:** `curl -X POST http://localhost:5678/webhook-test/ai-preannotate-eval -H \"Content-Type: application/json\" -d '{\"sample_id\":\"INC-99\",\"text\":\"Chemical drum label torn\"}'`\n- **PowerShell:** `Invoke-RestMethod -Uri \"http://localhost:5678/webhook-test/ai-preannotate-eval\" -Method POST -ContentType \"application/json\" -Body '{\"sample_id\":\"INC-99\",\"text\":\"Chemical drum label torn\"}'`\n- **Postman:** Method `POST` -> URL above -> Body (`raw` JSON): `{\"sample_id\":\"INC-99\",\"text\":\"Chemical drum label torn\"}`",
+        "height": 780,
+        "width": 660,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -260
+      ],
+      "id": "sticky-cluster-1",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## 2. AI Pre-Annotation Agent (v3 + MCP)\n\nUses Gemini 3 Flash, optional MCP tools, and Structured Output Parser to generate typed pre-annotations and calibrated confidence.",
+        "height": 500,
+        "width": 520,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        20
+      ],
+      "id": "sticky-cluster-2",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## 3. Type-Safe Validation, Eval & Severity Gate\n\nRuns strict runtime schema checks, computes eval_score, routes High/Critical items to urgent alerts, and gates human review.",
+        "height": 540,
+        "width": 540,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        20
+      ],
+      "id": "sticky-cluster-3",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## 4. Review Delivery & Urgent Escalation\n\n- **Auto-Approved (`>= 0.80`):** Finishes at `Set Auto-Approved Data`.\n- **Human Review (`< 0.80`):** In `dry_run_mode: false`, `Post Pre-Annotation to Label Studio` pushes the task to Label Studio (`http://localhost:8080`).\n- **Next Step (Cluster 4 -> Cluster 5):** Open the task in Label Studio, verify/fix labels, and click **Submit** to trigger Cluster 5.",
+        "height": 920,
+        "width": 760,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        -260
+      ],
+      "id": "sticky-cluster-4",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## 5. Closed-Loop Active Learning (Label Studio -> ML/LLM Training)\n\n**How Cluster 4 -> Cluster 5 Works:**\n1. **One-Time Setup:** In Label Studio (**Project -> Settings -> Webhooks**), add `http://host.docker.internal:5678/webhook/label-studio-feedback` for `ANNOTATION_CREATED`.\n2. **Manual Review in Label Studio:** Open Label Studio (`http://localhost:8080`), inspect/fix the pre-annotated `category` & `severity`, and click **Submit**—Label Studio then fires this webhook automatically.\n3. **Optional ML/LLM Fine-Tuning:** Right-click `Optional: Trigger ML/LLM Fine-Tuning` -> **Activate** and connect **OpenAI Fine-Tuning**, **Hugging Face AutoTrain**, **Vertex AI/Gemini Tuning**, or a **local Python/Ollama LoRA** endpoint.",
+        "height": 520,
+        "width": 840,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        -260
+      ],
+      "id": "sticky-cluster-5",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## 6. Error Handling\n\nCatches workflow errors and formats structured alert details.",
+        "height": 320,
+        "width": 520,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        560
+      ],
+      "id": "sticky-cluster-6",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger-001",
+      "name": "When Manually Triggered",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        20,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-preannotate-eval",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-trigger-002",
+      "name": "When Webhook Triggered",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        20,
+        340
+      ],
+      "webhookId": "ai-preannotate-eval-001"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "dry_run_mode",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "cfg-2",
+              "name": "eval_confidence_threshold",
+              "type": "number",
+              "value": 0.8
+            },
+            {
+              "id": "cfg-3",
+              "name": "label_studio_url",
+              "type": "string",
+              "value": "http://localhost:8080"
+            },
+            {
+              "id": "cfg-4",
+              "name": "label_studio_project_id",
+              "type": "string",
+              "value": "1"
+            },
+            {
+              "id": "cfg-5",
+              "name": "label_studio_api_key",
+              "type": "string",
+              "value": "REPLACE_WITH_YOUR_LABEL_STUDIO_TOKEN"
+            },
+            {
+              "id": "cfg-6",
+              "name": "slack_webhook_url",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "config-node-003",
+      "name": "Set Configuration Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize single webhook payload OR expand 3 mock batch records for testing\nconst input = $input.first().json;\nconst body = input.body || {};\n\nif (Array.isArray(body.records) && body.records.length > 0) {\n  return body.records.map((r, idx) => ({\n    json: {\n      ...input,\n      sample_id: r.sample_id || `BATCH-${idx + 1}`,\n      raw_text: r.text || ''\n    }\n  }));\n}\n\nif (body.text) {\n  return [{\n    json: {\n      ...input,\n      sample_id: body.sample_id || 'INC-WEBHOOK-001',\n      raw_text: body.text\n    }\n  }];\n}\n\nconst mockBatch = [\n  {\n    sample_id: 'INC-2026-0042',\n    raw_text: 'Operator reported minor hydraulic fluid leak near Press #4 valve during shift handover. Spill containment mat placed, machine paused. No injuries reported, requesting maintenance check before restart.'\n  },\n  {\n    sample_id: 'INC-2026-0043',\n    raw_text: 'Unusual odor noticed near Storage Bay 3, unclear if solvent drum cap is loose or HVAC filter issue. Needs inspection.'\n  }\n];\n\nreturn mockBatch.map(item => ({\n  json: {\n    ...input,\n    sample_id: item.sample_id,\n    raw_text: item.raw_text\n  }\n}));"
+      },
+      "id": "split-batch-004",
+      "name": "Prepare & Split Batch Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze and pre-annotate the following record.\n\nRecord ID: {{ $json.sample_id }}\nContent:\n{{ $json.raw_text }}\n\nUse available MCP tools if you need external policy/compliance context. Return strictly valid JSON matching the required schema.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert Operations & Compliance Pre-Annotation Agent. Classify the input into exact categories, assess severity, extract key entities, and provide a calibrated confidence score between 0.0 and 1.0. Be conservative: if information is ambiguous or missing (e.g. unclear source or unverified hazard), lower confidence_score below 0.80 so a human reviewer verifies it in Label Studio."
+        }
+      },
+      "id": "ai-agent-005",
+      "name": "Pre-Annotation AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        740,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "gemini-model-006",
+      "name": "Gemini Chat Model AI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        720,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "sseEndpoint": "http://localhost:3001/sse",
+        "options": {}
+      },
+      "id": "mcp-tool-007",
+      "name": "MCP Client Interface",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1,
+      "position": [
+        880,
+        360
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\"Safety_Incident\", \"Equipment_Maintenance\", \"Clinical_Triage\", \"Customer_Support\", \"Other\"]\n    },\n    \"severity\": {\n      \"type\": \"string\",\n      \"enum\": [\"Low\", \"Medium\", \"High\", \"Critical\"]\n    },\n    \"entities\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    },\n    \"summary\": { \"type\": \"string\" },\n    \"confidence_score\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    },\n    \"reasoning\": { \"type\": \"string\" }\n  },\n  \"required\": [\"category\", \"severity\", \"entities\", \"summary\", \"confidence_score\", \"reasoning\"]\n}"
+      },
+      "id": "output-parser-008",
+      "name": "Parse Structured Outputs",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Type-Safe Runtime Validator (Zod-style) + Evaluation Scorer\nconst config = $('Set Configuration Fields').first().json;\nconst batchItems = $('Prepare & Split Batch Items').all();\nconst results = [];\n\nconst ALLOWED_CATEGORIES = ['Safety_Incident', 'Equipment_Maintenance', 'Clinical_Triage', 'Customer_Support', 'Other'];\nconst ALLOWED_SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];\n\nfor (let i = 0; i < $input.all().length; i++) {\n  const raw = $input.all()[i].json;\n  const sourceItem = batchItems[i]?.json || batchItems[0]?.json || {};\n  const payload = raw.output ?? raw;\n  const errors = [];\n\n  if (typeof payload !== 'object' || payload === null) errors.push('Output must be a JSON object.');\n  if (!ALLOWED_CATEGORIES.includes(payload?.category)) errors.push(`Invalid category: ${payload?.category}`);\n  if (!ALLOWED_SEVERITIES.includes(payload?.severity)) errors.push(`Invalid severity: ${payload?.severity}`);\n  if (!Array.isArray(payload?.entities)) errors.push('entities must be an array.');\n  if (typeof payload?.summary !== 'string' || payload.summary.trim().length < 10) errors.push('summary too short.');\n\n  const conf = Number(payload?.confidence_score);\n  if (Number.isNaN(conf) || conf < 0 || conf > 1) errors.push(`Invalid confidence_score: ${payload?.confidence_score}`);\n\n  const schemaValid = errors.length === 0;\n  const entityCompleteness = Array.isArray(payload?.entities) && payload.entities.length > 0 ? 1.0 : 0.5;\n  const evalScore = schemaValid ? Number(((conf * 0.8) + (entityCompleteness * 0.2)).toFixed(3)) : 0;\n  const needsHumanReview = !schemaValid || conf < Number(config.eval_confidence_threshold || 0.8);\n  const isHighSeverity = schemaValid && (payload.severity === 'High' || payload.severity === 'Critical');\n\n  const labelStudioPayload = {\n    data: {\n      sample_id: sourceItem.sample_id,\n      text: sourceItem.raw_text\n    },\n    predictions: [\n      {\n        model_version: 'gemini-3-flash-mcp-v1',\n        score: schemaValid ? conf : 0,\n        result: [\n          { from_name: 'category', to_name: 'text', type: 'choices', value: { choices: [schemaValid ? payload.category : 'Other'] } },\n          { from_name: 'severity', to_name: 'text', type: 'choices', value: { choices: [schemaValid ? payload.severity : 'Medium'] } }\n        ]\n      }\n    ]\n  };\n\n  results.push({\n    json: {\n      sample_id: sourceItem.sample_id,\n      schema_valid: schemaValid,\n      validation_errors: errors,\n      eval_score: evalScore,\n      confidence_score: schemaValid ? conf : 0,\n      needs_human_review: needsHumanReview,\n      is_high_severity: isHighSeverity,\n      dry_run_mode: config.dry_run_mode,\n      validated_output: payload,\n      label_studio_payload: labelStudioPayload,\n      evaluated_at: new Date().toISOString()\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "validator-eval-009",
+      "name": "Validate and Score Evaluation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-hitl-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.needs_human_review }}",
+              "rightValue": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "if-hitl-010",
+      "name": "If Human Review Needed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-sev-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.is_high_severity }}",
+              "rightValue": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "if-severity-011",
+      "name": "If High or Critical Severity",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-dryrun-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.dry_run_mode }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "if-dryrun-012",
+      "name": "If Not Dry Run Mode",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1860,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Configuration Fields').first().json.label_studio_url }}/api/projects/{{ $('Set Configuration Fields').first().json.label_studio_project_id }}/import",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify([$('If Not Dry Run Mode').item.json.label_studio_payload]) }}",
+        "options": {}
+      },
+      "id": "post-labelstudio-013",
+      "name": "Post Pre-Annotation to Label Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2360,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-dry-1",
+              "name": "status",
+              "type": "string",
+              "value": "DRY_RUN_QUEUED_FOR_HUMAN_REVIEW"
+            },
+            {
+              "id": "out-dry-2",
+              "name": "message",
+              "type": "string",
+              "value": "Evaluation flagged this item for Label Studio HITL review. Set dry_run_mode=false in CONFIG to push live."
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "dryrun-preview-014",
+      "name": "Set Dry-Run Preview Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2100,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-app-1",
+              "name": "status",
+              "type": "string",
+              "value": "AUTO_APPROVED_BY_EVAL_GATE"
+            },
+            {
+              "id": "out-app-2",
+              "name": "message",
+              "type": "string",
+              "value": "Passed type-safe schema validation and confidence threshold."
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "auto-approve-015",
+      "name": "Set Auto-Approved Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1860,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "urg-1",
+              "name": "escalation_status",
+              "type": "string",
+              "value": "URGENT_ESCALATION_READY"
+            },
+            {
+              "id": "urg-2",
+              "name": "alert_text",
+              "type": "string",
+              "value": "=🚨 [{{ $json.validated_output.severity }}] {{ $json.sample_id }} ({{ $json.validated_output.category }}): {{ $json.validated_output.summary }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "urgent-alert-016",
+      "name": "Format Urgent Escalation Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1860,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "label-studio-feedback",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "ls-feedback-webhook-017",
+      "name": "Label Studio Feedback Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        60
+      ],
+      "webhookId": "label-studio-feedback-001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Closed-Loop Active Learning: Compare AI Pre-Annotation vs. Human Label Studio Correction\nconst payload = $input.first().json.body || $input.first().json;\nconst taskData = payload.task?.data || {};\nconst humanResult = payload.annotation?.result || [];\nconst predictionResult = payload.task?.predictions?.[0]?.result || [];\n\nconst extractChoice = (arr, fieldName) => {\n  const found = arr.find(r => r.from_name === fieldName);\n  return found?.value?.choices?.[0] || null;\n};\n\nconst humanCategory = extractChoice(humanResult, 'category');\nconst humanSeverity = extractChoice(humanResult, 'severity');\nconst aiCategory = extractChoice(predictionResult, 'category');\nconst aiSeverity = extractChoice(predictionResult, 'severity');\n\nconst categoryMatch = humanCategory && aiCategory ? humanCategory === aiCategory : null;\nconst severityMatch = humanSeverity && aiSeverity ? humanSeverity === aiSeverity : null;\n\nreturn [{\n  json: {\n    sample_id: taskData.sample_id || payload.task?.id || 'UNKNOWN',\n    ai_prediction: { category: aiCategory, severity: aiSeverity },\n    human_verified: { category: humanCategory, severity: humanSeverity },\n    exact_agreement: categoryMatch === true && severityMatch === true,\n    fine_tuning_jsonl_entry: {\n      messages: [\n        { role: 'user', content: taskData.text || '' },\n        { role: 'assistant', content: JSON.stringify({ category: humanCategory, severity: humanSeverity }) }\n      ]\n    },\n    captured_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "active-learning-018",
+      "name": "Compute AI vs Human Diff (JSONL)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2980,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "error-trigger-019",
+      "name": "When Error Occurs",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        740,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-1",
+              "name": "alert_level",
+              "type": "string",
+              "value": "CRITICAL"
+            },
+            {
+              "id": "err-2",
+              "name": "failed_node",
+              "type": "string",
+              "value": "={{ $json.execution?.lastNodeExecuted || 'Unknown Node' }}"
+            },
+            {
+              "id": "err-3",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.execution?.error?.message || 'Unknown error occurred' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "error-format-020",
+      "name": "Set Error Alert Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/fine_tuning/jobs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini-2024-07-18', training_file: 'REPLACE_WITH_UPLOADED_JSONL_FILE_ID', sample_entry: $json.fine_tuning_jsonl_entry }) }}",
+        "options": {}
+      },
+      "id": "optional-ml-finetune-021",
+      "name": "Optional: Trigger ML/LLM Fine-Tuning",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3260,
+        60
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Configuration Fields').first().json.label_studio_url }}/api/token/refresh",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ refresh: $('Set Configuration Fields').first().json.label_studio_api_key }) }}",
+        "options": {}
+      },
+      "id": "refresh-labelstudio-jwt-013a",
+      "name": "Refresh Label Studio Access Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        -60
+      ]
+    }
+  ],
+  "connections": {
+    "When Manually Triggered": {
+      "main": [
+        [
+          {
+            "node": "Set Configuration Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Webhook Triggered": {
+      "main": [
+        [
+          {
+            "node": "Set Configuration Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Configuration Fields": {
+      "main": [
+        [
+          {
+            "node": "Prepare & Split Batch Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare & Split Batch Items": {
+      "main": [
+        [
+          {
+            "node": "Pre-Annotation AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model AI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Pre-Annotation AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client Interface": {
+      "ai_tool": [
+        [
+          {
+            "node": "Pre-Annotation AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Structured Outputs": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Pre-Annotation AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pre-Annotation AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Validate and Score Evaluation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Score Evaluation": {
+      "main": [
+        [
+          {
+            "node": "If Human Review Needed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If High or Critical Severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Human Review Needed": {
+      "main": [
+        [
+          {
+            "node": "If Not Dry Run Mode",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Auto-Approved Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If High or Critical Severity": {
+      "main": [
+        [
+          {
+            "node": "Format Urgent Escalation Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "If Not Dry Run Mode": {
+      "main": [
+        [
+          {
+            "node": "Refresh Label Studio Access Token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Dry-Run Preview Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label Studio Feedback Webhook": {
+      "main": [
+        [
+          {
+            "node": "Compute AI vs Human Diff (JSONL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Error Occurs": {
+      "main": [
+        [
+          {
+            "node": "Set Error Alert Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute AI vs Human Diff (JSONL)": {
+      "main": [
+        [
+          {
+            "node": "Optional: Trigger ML/LLM Fine-Tuning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh Label Studio Access Token": {
+      "main": [
+        [
+          {
+            "node": "Post Pre-Annotation to Label Studio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "AI"
+    },
+    {
+      "name": "MCP"
+    },
+    {
+      "name": "Evaluation"
+    },
+    {
+      "name": "Label Studio"
+    }
+  ]
+}

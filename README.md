@@ -160,16 +160,17 @@ Both editions use the **exact same REST API**, Labeling Interface XML, and Legac
 > | **Legacy Token** *(Default in this template)* | Fast setup, local Docker, or when a single static API key is allowed by your org | `Authorization: Token <legacy_token>` | Does not expire automatically; works directly in `Post Pre-Annotation to Label Studio`. |
 > | **Personal Access Token (JWT, `eyJ...`)** | Enterprise security policies where **Legacy Tokens are disabled**, or automated pipelines requiring rotating short-lived JWTs | `Authorization: Bearer <access_token>` | The token shown in **Account & Settings -> Personal Access Token** is a **Refresh Token**, not a direct API key. You must exchange it first via `/api/token/refresh`. |
 >
-> **How to use a Personal Access Token (JWT) in n8n (2-Step Exchange):**
-> 1. Add an **HTTP Request** node right before `Post Pre-Annotation to Label Studio`:
+> **How to use a Personal Access Token (JWT) in n8n (2-Step Exchange — ready-to-import in [`workflow1.json`](./workflow1.json)):**
+> * [`workflow.json`](./workflow.json) is kept identical to the published n8n template ([#24298](https://n8n.io/workflows/24298)) using the **Legacy Token**.
+> * If you want to use a **Personal Access Token (JWT)** without editing nodes manually, import **[`workflow1.json`](./workflow1.json)** instead, or apply these 2 steps on your canvas:
+> 1. Add an **HTTP Request** node (`Refresh Label Studio Access Token`) right before `Post Pre-Annotation to Label Studio`:
 >    * **Method:** `POST`
 >    * **URL:** `{{ $('Set Configuration Fields').first().json.label_studio_url }}/api/token/refresh`
->    * **Body (JSON):** `{"refresh": "{{ $('Set Configuration Fields').first().json.label_studio_api_key }}"}`
+>    * **Body (JSON):** `{{ JSON.stringify({ refresh: $('Set Configuration Fields').first().json.label_studio_api_key }) }}`
 >    * This returns `{"access": "eyJ..."}` (short-lived access token).
-> 2. In **`Post Pre-Annotation to Label Studio`**, change the `Authorization` header value from `Token ...` to:
->    ```text
->    Bearer {{ $json.access }}
->    ```
+> 2. In **`Post Pre-Annotation to Label Studio`**:
+>    * Change the `Authorization` header value from `Token ...` to `Bearer {{ $json.access }}`.
+>    * Update **Body (JSON)** to `{{ JSON.stringify([$('If Not Dry Run Mode').item.json.label_studio_payload]) }}` so it still reads the task payload from `If Not Dry Run Mode` after the token-refresh node.
 5. **Connect Label Studio's Return Webhook (Cluster 5):**
    * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` *(or your public n8n URL if using `app.heartex.com`)* and enable **`Annotation Created`**.
    * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
