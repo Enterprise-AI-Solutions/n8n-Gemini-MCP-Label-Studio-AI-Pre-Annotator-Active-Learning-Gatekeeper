@@ -16,6 +16,8 @@ services:
     image: heartexlabs/label-studio:latest
     ports:
       - "8080:8080"
+    environment:
+      - SSRF_PROTECTION_ENABLED=false
     volumes:
       - label_studio_data:/label-studio/data
     restart: unless-stopped

@@ -95,6 +95,10 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
   3. Set **Payload URL** to:
      * **Local Docker (Label Studio -> n8n):** `http://host.docker.internal:5678/webhook/label-studio-feedback` *(do not use `localhost` inside Docker)*
      * **Cloud / Public n8n (e.g., `app.heartex.com`):** `https://<your-n8n-domain>/webhook/label-studio-feedback`
+     > **Troubleshooting `Runtime error: URL resolves to a reserved network address (block: 192.168.0.0/16)`:**
+     > Label Studio enables SSRF protection by default, which blocks private/Docker IPs like `host.docker.internal`.
+     > * **Fix A (Local Docker):** Start Label Studio with `-e SSRF_PROTECTION_ENABLED=false` (already included in [`docker-compose.yml`](./docker-compose.yml)).
+     > * **Fix B (No container restart):** Expose n8n via `ngrok http 5678` or `cloudflared tunnel --url http://localhost:5678` and paste `https://<your-tunnel-url>/webhook/label-studio-feedback`.
   4. Enable **Send Payload** and select **`Annotation Created`** (`ANNOTATION_CREATED`), then save.
   5. **Execute from Label Studio:** Open any task in Label Studio, verify/edit the AI pre-annotation, and click **Submit**. Label Studio immediately `POST`s the human annotation to n8n and executes **Cluster 5** (`Label Studio Feedback Webhook` -> `Compute AI vs Human Diff (JSONL)` -> `Optional: Trigger ML/LLM Fine-Tuning`). Check n8n's **Executions** tab to view the run.
   * *(Optional — Trigger Cluster 1 from Label Studio:)* You can also add a Label Studio webhook for **`Tasks Created`** (`TASKS_CREATED`) pointing to `http://host.docker.internal:5678/webhook/ai-preannotate-eval` if you want new tasks uploaded directly in Label Studio to trigger the main AI pre-annotation flow (normalize `tasks[].data.text` into `text` or `records` in `Prepare & Split Batch Items`).
