@@ -184,6 +184,21 @@ Both editions use the **exact same REST API**, Labeling Interface XML, and Legac
 
 ---
 
+## Optional: Enable MCP Client Interface (Cluster 2 Tool Enrichment)
+
+In Cluster 2, **`MCP Client Interface`** (`@n8n/n8n-nodes-langchain.mcpClientTool`) connects the **`Pre-Annotation AI Agent`** to external **Model Context Protocol (MCP)** servers over **SSE**.
+
+* **Why it is deactivated by default:** Keeping it disabled lets anyone run 1-click dry-run tests immediately without needing an external MCP server.
+* **When to enable it:** Activate it when you want Gemini to look up live enterprise context *before* assigning `category`, `severity`, and `confidence_score`—for example:
+  * Querying an equipment/asset maintenance history or SOP database
+  * Looking up prior incident tickets, safety thresholds, or customer account tiers
+* **How to enable & test:**
+  1. Right-click **`MCP Client Interface`** in Cluster 2 → **Activate**.
+  2. Set **SSE Endpoint** to your MCP server URL (e.g., `http://host.docker.internal:8001/sse` for local Docker, or your hosted HTTPS SSE endpoint) and configure authentication if required.
+  3. Select which tools to expose (**All** or specific read-only lookup tools), then run the workflow—the AI Agent will call MCP tools automatically whenever extra context is needed.
+
+---
+
 ## Optional: Trigger ML/LLM Fine-Tuning (Step-by-Step + Examples)
 
 In Cluster 5, **`Compute AI vs Human Diff (JSONL)`** outputs a standardized chat fine-tuning object:
