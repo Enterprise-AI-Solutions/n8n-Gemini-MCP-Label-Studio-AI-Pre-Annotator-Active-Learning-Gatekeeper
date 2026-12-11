@@ -88,7 +88,29 @@ A production-ready, zero-friction **n8n template** combining **Google Gemini 3 F
   ```
 * **Postman:** `POST` -> URL above -> Body (`raw` JSON): `{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}`
 
-### 3. Error Trigger (`When Error Occurs`)
+### 3. Label Studio Feedback Webhook (`Label Studio Feedback Webhook` — Cluster 5)
+* Receives the **`ANNOTATION_CREATED`** event from Label Studio whenever a human reviewer verifies or corrects a pre-annotation and clicks **Submit**.
+* **Test URL** *(while listening in Editor)*: `http://localhost:5678/webhook-test/label-studio-feedback`
+* **Production URL** *(when workflow is Published/Active)*:
+  * **Local Docker (Label Studio -> n8n):** `http://host.docker.internal:5678/webhook/label-studio-feedback`
+  * **Cloud / Public n8n (e.g., `app.heartex.com`):** `https://<your-n8n-domain>/webhook/label-studio-feedback`
+* **Setup in Label Studio:** Go to **Project -> Settings -> Webhooks -> Add Webhook**, paste the Production URL above, enable **Send Payload**, and select **`Annotation Created`** (`ANNOTATION_CREATED`).
+* **Standalone Test (without Label Studio — `curl` / PowerShell / Postman):**
+  * **PowerShell (`Invoke-RestMethod`):**
+    ```powershell
+    Invoke-RestMethod -Uri "http://localhost:5678/webhook-test/label-studio-feedback" `
+      -Method POST -ContentType "application/json" `
+      -Body '{"action":"ANNOTATION_CREATED","task":{"id":1,"data":{"sample_id":"INC-2026-0043","text":"Unusual odor noticed near Storage Bay 3."}},"annotation":{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["High"]}}]}}'
+    ```
+  * **curl:**
+    ```bash
+    curl -X POST http://localhost:5678/webhook-test/label-studio-feedback \
+      -H "Content-Type: application/json" \
+      -d '{"action":"ANNOTATION_CREATED","task":{"id":1,"data":{"sample_id":"INC-2026-0043","text":"Unusual odor noticed near Storage Bay 3."}},"annotation":{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["High"]}}]}}'
+    ```
+  * **Postman:** `POST` -> URL above -> Body (`raw` JSON) with the JSON payload above.
+
+### 4. Error Trigger (`When Error Occurs`)
 * Open **Workflow Settings (`...` -> Settings)** and set **Error Workflow** to this workflow to automatically catch and format runtime failures on Published/Active runs.
 
 ---
