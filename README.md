@@ -151,8 +151,25 @@ Both editions use the **exact same REST API**, Labeling Interface XML, and Legac
 
 > **Troubleshooting `Authorization failed — Invalid token.` in `Post Pre-Annotation to Label Studio`:**
 > If you see **`Authorization failed - please check your credentials / Invalid token.`** (even with `dry_run_mode: false`), you pasted Label Studio's newer **Personal Access Token (JWT)** starting with `eyJhbGci...` instead of the **Legacy Token**.
-> * **Fix:** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**.
-> * **Note:** Keep the header format in `Post Pre-Annotation to Label Studio` as `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` (do not change `Token` to `Bearer`).
+> * **Quick Fix (Legacy Token):** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**, keeping `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` in the header.
+>
+> #### Legacy Token vs. Personal Access Token (JWT) — Which Scenario to Use?
+>
+> | Token Type | When to Use | Header Format | Notes |
+> | :--- | :--- | :--- | :--- |
+> | **Legacy Token** *(Default in this template)* | Fast setup, local Docker, or when a single static API key is allowed by your org | `Authorization: Token <legacy_token>` | Does not expire automatically; works directly in `Post Pre-Annotation to Label Studio`. |
+> | **Personal Access Token (JWT, `eyJ...`)** | Enterprise security policies where **Legacy Tokens are disabled**, or automated pipelines requiring rotating short-lived JWTs | `Authorization: Bearer <access_token>` | The token shown in **Account & Settings -> Personal Access Token** is a **Refresh Token**, not a direct API key. You must exchange it first via `/api/token/refresh`. |
+>
+> **How to use a Personal Access Token (JWT) in n8n (2-Step Exchange):**
+> 1. Add an **HTTP Request** node right before `Post Pre-Annotation to Label Studio`:
+>    * **Method:** `POST`
+>    * **URL:** `{{ $('Set Configuration Fields').first().json.label_studio_url }}/api/token/refresh`
+>    * **Body (JSON):** `{"refresh": "{{ $('Set Configuration Fields').first().json.label_studio_api_key }}"}`
+>    * This returns `{"access": "eyJ..."}` (short-lived access token).
+> 2. In **`Post Pre-Annotation to Label Studio`**, change the `Authorization` header value from `Token ...` to:
+>    ```text
+>    Bearer {{ $json.access }}
+>    ```
 5. **Connect Label Studio's Return Webhook (Cluster 5):**
    * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` *(or your public n8n URL if using `app.heartex.com`)* and enable **`Annotation Created`**.
    * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
@@ -223,3 +240,28 @@ The **`Optional: Trigger ML/LLM Fine-Tuning`** node is **deactivated by default*
 ![Webhook Trigger Execution](./assets/webhook-trigger-execution.jpg)
 
 > **Note:** The Manual and Webhook execution screenshots above were captured prior to adding the YouTube embed (`@[youtube](IqAd5MVojFo)`) to the Overview sticky note, while the published n8n template preview at the top of this section shows the final live canvas with the embedded player.
+
+---
+
+## Support, Feedback & Share
+
+If this template helped you build safer Human-in-the-Loop AI pipelines:
+* **Star this repository** on GitHub so others can discover it!
+* **Comment / Open an Issue or Discussion** if you have questions, suggestions, or want to share how you adapted it for your domain.
+* **Share** the [Official n8n Template (#24298)](https://n8n.io/workflows/24298) and the [YouTube Walkthrough](https://youtu.be/IqAd5MVojFo) with your team or community.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.
+
+---
+
+## About the Author
+
+**Enterprise AI Solutions** — Built by a solutions architect with **15+ years of hands-on experience** across **Manufacturing, Industrial Maintenance, CRM, and ERP (SAP)**, transitioning into **Enterprise Agentic AI & ML**, **RAG & LLM Evaluation**, **Human-in-the-Loop (HITL) Active Learning** (Label Studio, CVAT, Labelbox), **Computer Vision ML** (including engineering/P&ID workflows), **n8n Automation**, and **AI Apps**.
+
+* **n8n Official Template:** [n8n.io/workflows/24298](https://n8n.io/workflows/24298)
+* **GitHub:** [Enterprise-AI-Solutions](https://github.com/Enterprise-AI-Solutions)
+* **YouTube Walkthrough:** [youtu.be/IqAd5MVojFo](https://youtu.be/IqAd5MVojFo)
