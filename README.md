@@ -1,158 +1,140 @@
 # n8n AI Pre-Annotator & Active Learning Gatekeeper (Gemini + MCP + Label Studio)
 
-[![Watch the Full Walkthrough on YouTube](./assets/youtube-thumbnail.jpg)](https://youtu.be/IqAd5MVojFo)
-
-> Click the thumbnail above to watch the 7-minute walkthrough on YouTube (`https://youtu.be/IqAd5MVojFo`). GitHub Markdown does not render inline `<iframe>` video players like n8n's canvas (`@[youtube](IqAd5MVojFo)`), so a clickable thumbnail is used here.
-
 [![n8n Template](https://img.shields.io/badge/n8n%20Official%20Template-%2324298-FF6D5A?style=for-the-badge)](https://n8n.io/workflows/24298)
 [![YouTube Walkthrough](https://img.shields.io/badge/YouTube-Walkthrough-red?style=for-the-badge&logo=youtube)](https://youtu.be/IqAd5MVojFo)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 
-A production-ready, zero-friction **n8n template** combining **Google Gemini 3 Flash**, **Model Context Protocol (MCP)**, **Type-Safe Runtime Validation**, **Severity Escalation**, and a **Closed-Loop Active Learning** pipeline with **Label Studio** ([Website](https://labelstud.io) | [GitHub](https://github.com/HumanSignal/label-studio)).
-
-> **Official n8n Library:** [https://n8n.io/workflows/24298](https://n8n.io/workflows/24298)  
-> **Video Walkthrough:** [https://youtu.be/IqAd5MVojFo](https://youtu.be/IqAd5MVojFo)
+A production-ready, zero-friction **n8n template** (`workflow.json`) combining **Google Gemini 3 Flash**, **Model Context Protocol (MCP)**, **Type-Safe Runtime Validation**, **Severity Escalation**, and a **Closed-Loop Active Learning** pipeline with **Label Studio** ([Website](https://labelstud.io) | [GitHub](https://github.com/HumanSignal/label-studio) | [HumanSignal Cloud](https://app.heartex.com/)).
 
 ---
 
-## Architecture Overview (28 Nodes, 6 Clusters)
+## Architecture (6 Clusters & Every Node)
 
 ```text
-[1. Manual Batch (2 mock items) / Production POST Webhook]
-           │
-           ▼
-[2. Pre-Annotation AI Agent (v3)] ◄── Gemini 3 Flash + MCP Client (optional) + Structured Output Parser
-           │
-           ▼
-[3. Validate & Score Evaluation] ──► Type-safe checks + eval_score + severity check
-     ├── High/Critical Severity ──► [Format Urgent Escalation Alert]
-     ├── Confidence >= 0.80 ──────► [Set Auto-Approved Data]
-     └── Confidence < 0.80 ───────► [Post Pre-Annotation to Label Studio] (or Dry-Run Preview)
-                                           │
-                                           ▼ (Human submits correction in Label Studio)
-[5. Label Studio Feedback Webhook] ──► [Compute AI vs Human Diff (JSONL)] ──► [Optional: Trigger ML/LLM Fine-Tuning]
+[Cluster 1: Trigger & Batch Intake]
+  ├── When Manually Triggered ──┐
+  └── When Webhook Triggered  ──┴──► Set Configuration Fields ──► Prepare & Split Batch Items
+                                                                        │
+[Cluster 2: AI Pre-Annotation Agent (v3 + MCP)]                          ▼
+  Pre-Annotation AI Agent ◄── Gemini Chat Model AI + MCP Client Interface (optional) + Parse Structured Outputs
+        │
+[Cluster 3: Type-Safe Validation, Eval & Severity Gate]                 ▼
+  Validate and Score Evaluation
+        ├──► If Human Review Needed
+        │       ├── True  ──► [Cluster 4] If Not Dry Run Mode
+        │       │                 ├── True  ──► Post Pre-Annotation to Label Studio
+        │       │                 └── False ──► Set Dry-Run Preview Data
+        │       └── False ──► [Cluster 4] Set Auto-Approved Data
+        └──► If High or Critical Severity
+                └── True  ──► [Cluster 4] Format Urgent Escalation Alert
+
+[Cluster 5: Closed-Loop Active Learning (Label Studio -> ML/LLM Training)]
+  Label Studio Feedback Webhook ──► Compute AI vs Human Diff (JSONL) ──► Optional: Trigger ML/LLM Fine-Tuning
+
+[Cluster 6: Error Handling]
+  When Error Occurs ──► Set Error Alert Data
 ```
 
 ---
 
-## Quick Test Instructions (60 Seconds)
+## All Workflow Execution Scenarios (Cluster & Node Reference)
 
-1. **Import [`workflow.json`](./workflow.json)** into your n8n instance (`Workflows` -> `Import from File`), or click **Use Template** directly at [n8n.io/workflows/24298](https://n8n.io/workflows/24298).
-2. **Configure `Gemini Chat Model AI`:** Select your Google AI Studio API credential (free tier supported) and pick **Gemini 3 Flash** (or any Gemini Flash model).
-3. *(Optional)* `MCP Client Interface` and `Optional: Trigger ML/LLM Fine-Tuning` are **deactivated by default** so you can test immediately with zero connection errors.
-4. Click **Execute** (`When Manually Triggered`):
-   - `dry_run_mode` is `true` by default, so both mock items run end-to-end (1 auto-approved, 1 queued for dry-run HITL preview) without needing a live Label Studio server.
+### Scenario 1: Manual Trigger — Without Label Studio (`dry_run_mode: true`)
+1. In **`Cluster 1 -> Set Configuration Fields`**, keep `dry_run_mode` set to `true` (default) and `eval_confidence_threshold` set to `0.80`.
+2. Click **Execute workflow** on **`Cluster 1 -> When Manually Triggered`**.
+3. **`Cluster 1 -> Prepare & Split Batch Items`** loads 2 built-in `mockBatch` items:
+   * `INC-2026-0042` (clear hydraulic press incident)
+   * `INC-2026-0043` (ambiguous odor near Storage Bay 3)
+4. **`Cluster 2 -> Pre-Annotation AI Agent`** (using **`Cluster 2 -> Gemini Chat Model AI`** and **`Cluster 2 -> Parse Structured Outputs`**) classifies both items.
+5. **`Cluster 3 -> Validate and Score Evaluation`** scores both items and routes them:
+   * `INC-2026-0042` (`confidence_score >= 0.80`) → **`Cluster 3 -> If Human Review Needed`** (`False`) → **`Cluster 4 -> Set Auto-Approved Data`**.
+   * `INC-2026-0043` (`confidence_score < 0.80`) → **`Cluster 3 -> If Human Review Needed`** (`True`) → **`Cluster 4 -> If Not Dry Run Mode`** (`False`) → **`Cluster 4 -> Set Dry-Run Preview Data`** (outputs `DRY_RUN_QUEUED_FOR_HUMAN_REVIEW` with the exact `label_studio_payload` preview, with **no Label Studio instance required**).
 
----
+### Scenario 2: Manual Trigger — With Label Studio (`dry_run_mode: false`)
+1. In **`Cluster 1 -> Set Configuration Fields`**, set:
+   * `dry_run_mode`: `false`
+   * `label_studio_url`: `http://host.docker.internal:8080` *(local Docker)* or `https://app.heartex.com` *(HumanSignal Cloud)*
+   * `label_studio_project_id`: `1`
+   * `label_studio_api_key`: `<YOUR_LEGACY_TOKEN>`
+2. Click **Execute workflow** on **`Cluster 1 -> When Manually Triggered`**.
+3. `INC-2026-0042` (`>= 0.80`) auto-approves at **`Cluster 4 -> Set Auto-Approved Data`**.
+4. `INC-2026-0043` (`< 0.80`) routes through **`Cluster 4 -> If Not Dry Run Mode`** (`True`) → **`Cluster 4 -> Post Pre-Annotation to Label Studio`**, creating a live pre-annotated task in Label Studio.
+5. **Changing `eval_confidence_threshold` from `0.80` to `1.0`:**
+   * If you raise `eval_confidence_threshold` to `1` in **`Cluster 1 -> Set Configuration Fields`**, **both** `mockBatch` items (`INC-2026-0042` and `INC-2026-0043`) have `confidence_score < 1.0`, so **2 items** fire to **`Cluster 4 -> Post Pre-Annotation to Label Studio`**.
 
-## Triggers & How Data Flows (Mock vs. Live Production)
-
-### 1. Manual Trigger (`When Manually Triggered`) — Customizing Mock Data
-* Clicking **Execute** runs the workflow using pre-loaded mock data so anyone can test without connecting external apps.
-* **Where to edit the mock data:** Open **`Prepare & Split Batch Items`** (Code node in Cluster 1) and edit the `mockBatch` array to match your own domain (e.g., clinic triage notes, support tickets, or QA logs):
-  ```javascript
-  const mockBatch = [
-    {
-      sample_id: 'YOUR-ID-001',
-      raw_text: 'Paste your own domain text or incident record here.'
-    },
-    {
-      sample_id: 'YOUR-ID-002',
-      raw_text: 'Paste an ambiguous edge-case record here to test HITL routing.'
-    }
-  ];
-  ```
-
-### 2. Webhook Trigger (`When Webhook Triggered`) — Live Server / External System Data
-* In production, **no mock data is used**—whenever your live server, CRM (HubSpot/Salesforce/Zoho), ITSM (ServiceNow/Jira), or custom app sends a `POST` request with `text` or `records`, `Prepare & Split Batch Items` automatically bypasses `mockBatch` and processes your live payload.
+### Scenario 3: Webhook Trigger (`Cluster 1 -> When Webhook Triggered`) — With & Without Label Studio
+* **`dry_run_mode: true` (Without Label Studio):**
+  * Clear records (`>= 0.80`) route to **`Cluster 4 -> Set Auto-Approved Data`**.
+  * Ambiguous records (`< 0.80`) route to **`Cluster 4 -> Set Dry-Run Preview Data`**.
+* **`dry_run_mode: false` (With Label Studio):**
+  * Ambiguous records (`< 0.80`, or `< 1.0` if threshold is raised) route through **`Cluster 4 -> If Not Dry Run Mode`** (`True`) → **`Cluster 4 -> Post Pre-Annotation to Label Studio`** and appear immediately in your Label Studio project.
+* **Customizing Mock vs. Live Data:**
+  * For manual tests, edit `mockBatch` inside **`Cluster 1 -> Prepare & Split Batch Items`**.
+  * For production webhooks, **`Cluster 1 -> Prepare & Split Batch Items`** automatically bypasses `mockBatch` whenever your live payload includes `text`, `raw_text`, or `records`.
 * **Test URL** *(while listening in Editor)*: `http://localhost:5678/webhook-test/ai-preannotate-eval`
-* **Production URL** *(when workflow is Published/Active)*: `https://<your-n8n-domain>/webhook/ai-preannotate-eval`
-* **Supported Live Payloads:**
-  * **Single Record:** `{"sample_id": "TICKET-1042", "text": "..."}`
-  * **Batch Records:** `{"records": [{"sample_id": "T-1", "text": "..."}, {"sample_id": "T-2", "text": "..."}]}`
-
-* **curl (macOS / Linux / Git Bash):**
-  ```bash
-  curl -X POST http://localhost:5678/webhook-test/ai-preannotate-eval \
-    -H "Content-Type: application/json" \
-    -d '{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}'
-  ```
-* **curl.exe (Windows PowerShell):**
-  ```powershell
-  curl.exe -X POST http://localhost:5678/webhook-test/ai-preannotate-eval -H "Content-Type: application/json" -d '{\"sample_id\": \"INC-99\", \"text\": \"Chemical drum label torn near Loading Bay 2.\"}'
-  ```
-* **PowerShell (`Invoke-RestMethod`):**
-  ```powershell
-  Invoke-RestMethod -Uri "http://localhost:5678/webhook-test/ai-preannotate-eval" `
-    -Method POST -ContentType "application/json" `
-    -Body '{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}'
-  ```
-* **Postman:** `POST` -> URL above -> Body (`raw` JSON): `{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}`
-
-### 3. Workflow Execution via Webhook from Label Studio (Cluster 5 & Optional Cluster 1)
-* **How Label Studio triggers n8n automatically:**
-  1. **Publish / Activate this workflow in n8n** so the Production webhook URLs (`/webhook/...`) stay listening continuously (not just `/webhook-test/...`).
-  2. In Label Studio, open **Project -> Settings -> Webhooks -> Add Webhook**.
-  3. Set **Payload URL** to:
-     * **Local Docker (Label Studio -> n8n):** `http://host.docker.internal:5678/webhook/label-studio-feedback` *(do not use `localhost` inside Docker)*
-     * **Cloud / Public n8n (e.g., `app.heartex.com`):** `https://<your-n8n-domain>/webhook/label-studio-feedback`
-     > **Troubleshooting `Runtime error: URL resolves to a reserved network address (block: 192.168.0.0/16)`:**
-     > Label Studio enables SSRF protection by default, which blocks private/Docker IPs like `host.docker.internal`.
-     > * **Fix A (Local Docker):** Start Label Studio with `-e SSRF_PROTECTION_ENABLED=false` (already included in [`docker-compose.yml`](./docker-compose.yml)).
-     > * **Fix B (No container restart):** Expose n8n via `ngrok http 5678` or `cloudflared tunnel --url http://localhost:5678` and paste `https://<your-tunnel-url>/webhook/label-studio-feedback`.
-  4. Enable **Send Payload** and select **`Annotation Created`** (`ANNOTATION_CREATED`), then save.
-  5. **Execute from Label Studio:** Open any task in Label Studio, verify/edit the AI pre-annotation, and click **Submit**.
-     * **Production / Background Mode (`/webhook/label-studio-feedback`):** With the workflow Published/Active, Cluster 5 runs automatically in the background—open n8n's **Executions** tab to view the run (it will not light up green on the Editor canvas).
-     * **Live Green Editor Canvas Testing (`/webhook-test/label-studio-feedback`):** To watch Cluster 5 turn green live on the Editor canvas, temporarily change the Label Studio webhook URL to `http://host.docker.internal:5678/webhook-test/label-studio-feedback`, click **Listen for test event** on **`Label Studio Feedback Webhook`** in n8n, and click **Submit** in Label Studio. Switch the URL back to `/webhook/label-studio-feedback` when finished.
-  * *(Optional — Trigger Cluster 1 from Label Studio:)* You can also add a Label Studio webhook for **`Tasks Created`** (`TASKS_CREATED`) pointing to `http://host.docker.internal:5678/webhook/ai-preannotate-eval` if you want new tasks uploaded directly in Label Studio to trigger the main AI pre-annotation flow (normalize `tasks[].data.text` into `text` or `records` in `Prepare & Split Batch Items`).
-* **Test URL** *(while clicking Listen / Execute in Editor)*: `http://localhost:5678/webhook-test/label-studio-feedback`
-* **Standalone Test (without Label Studio — `curl` / PowerShell / Postman):**
+* **Production URL** *(when Published/Active)*: `https://<your-n8n-domain>/webhook/ai-preannotate-eval`
+* **Supported Payloads:**
+  * **Single:** `{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}`
+  * **Batch:** `{"records": [{"sample_id": "T-1", "text": "..."}, {"sample_id": "T-2", "text": "..."}]}`
+* **Trigger Commands:**
+  * **curl (macOS / Linux / Git Bash):**
+    ```bash
+    curl -X POST http://localhost:5678/webhook-test/ai-preannotate-eval \
+      -H "Content-Type: application/json" \
+      -d '{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}'
+    ```
+  * **curl.exe (Windows PowerShell):**
+    ```powershell
+    curl.exe -X POST http://localhost:5678/webhook-test/ai-preannotate-eval -H "Content-Type: application/json" -d '{\"sample_id\": \"INC-99\", \"text\": \"Chemical drum label torn near Loading Bay 2.\"}'
+    ```
   * **PowerShell (`Invoke-RestMethod`):**
     ```powershell
-    Invoke-RestMethod -Uri "http://localhost:5678/webhook-test/label-studio-feedback" `
+    Invoke-RestMethod -Uri "http://localhost:5678/webhook-test/ai-preannotate-eval" `
       -Method POST -ContentType "application/json" `
-      -Body '{"action":"ANNOTATION_CREATED","task":{"id":1,"data":{"sample_id":"INC-2026-0043","text":"Unusual odor noticed near Storage Bay 3."}},"annotation":{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["High"]}}]}}'
+      -Body '{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}'
     ```
-  * **curl:**
-    ```bash
-    curl -X POST http://localhost:5678/webhook-test/label-studio-feedback \
-      -H "Content-Type: application/json" \
-      -d '{"action":"ANNOTATION_CREATED","task":{"id":1,"data":{"sample_id":"INC-2026-0043","text":"Unusual odor noticed near Storage Bay 3."}},"annotation":{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["High"]}}]}}'
-    ```
-  * **Postman:** `POST` -> URL above -> Body (`raw` JSON) with the JSON payload above.
+  * **Postman:** `POST` -> URL above -> Body (`raw` JSON): `{"sample_id": "INC-99", "text": "Chemical drum label torn near Loading Bay 2."}`
 
-### 4. Error Trigger (`When Error Occurs`)
-* Open **Workflow Settings (`...` -> Settings)** and set **Error Workflow** to this workflow to automatically catch and format runtime failures on Published/Active runs.
-
----
-
-## `dry_run_mode` Explained (`true` vs. `false`) — Manual & Webhook Flows
-
-> **Where to change `dry_run_mode`:** Always open **`Set Configuration Fields`** in **Cluster 1 (Trigger & Batch Intake)** and change `dry_run_mode` there (`true` or `false`). Do **not** edit the condition inside `If Not Dry Run Mode` (Cluster 4)—that node only reads the value coming from Cluster 1.
-
-| Setting | Behavior on Manual Trigger & Intake Webhook (`POST /ai-preannotate-eval`) | Label Studio Required? | Cluster 5 Callback Webhook (`POST /label-studio-feedback`) |
-| :--- | :--- | :---: | :--- |
-| **`dry_run_mode: true`** *(Default)* | Runs Gemini AI + Type-Safe Eval Gate. High-confidence items (`>= 0.80`) go to **`Set Auto-Approved Data`**. Uncertain items (`< 0.80`) go to **`Set Dry-Run Preview Data`** and return `DRY_RUN_QUEUED_FOR_HUMAN_REVIEW` with the exact `label_studio_payload` preview. | **No** | Can still be tested standalone by sending a sample `ANNOTATION_CREATED` JSON `POST` via PowerShell/`curl`/Postman. |
-| **`dry_run_mode: false`** *(Live Mode)* | Uncertain items (`< 0.80`) route to **`Post Pre-Annotation to Label Studio`** (`POST {label_studio_url}/api/projects/{id}/import`), creating a live task in Label Studio with Gemini's pre-selected `category` & `severity`. | **Yes** | Fires **automatically** from Label Studio when a human reviewer verifies/fixes the label and clicks **Submit**. |
-
----
-
-## Going Live with Label Studio (Closed-Loop Active Learning)
-
-### Label Studio (`labelstud.io`) vs. HumanSignal (`app.heartex.com`) — Which One Should You Use?
-Many first-time users notice two different websites and get confused—they are the **same product** from the same company (originally **Heartex**, now rebranded to **HumanSignal**):
-
-| Edition | Website / Repo | Cost & Hosting | `label_studio_url` in Cluster 1 (`Set Configuration Fields`) |
-| :--- | :--- | :--- | :--- |
-| **Label Studio Open Source** *(Recommended for local dev)* | [`labelstud.io`](https://labelstud.io/) / [`HumanSignal/label-studio`](https://github.com/HumanSignal/label-studio) | **100% Free** (self-hosted on your machine via Docker, `docker-compose`, or `pip`) | `http://host.docker.internal:8080` *(if n8n is in Docker)* or `http://localhost:8080` |
-| **HumanSignal / Label Studio Cloud** | [`app.heartex.com`](https://app.heartex.com/) | **Managed Cloud** (14-day Starter Cloud free trial, then paid) | `https://app.heartex.com` *(no Docker needed; works directly with public/cloud n8n)* |
-
-Both editions use the **exact same REST API**, Labeling Interface XML, and Legacy Token authentication.
-
-1. **Start Label Studio** (via Docker, included [`docker-compose.yml`](./docker-compose.yml), `pip install label-studio`, or sign in at [`app.heartex.com`](https://app.heartex.com/)):
+### Scenario 4: Cluster 5 Execution via Label Studio Webhook (`Cluster 5 -> Label Studio Feedback Webhook`)
+1. **Publish / Activate** the workflow in n8n for continuous background execution.
+2. In Label Studio, open **Project -> Settings -> Webhooks -> Add Webhook**:
+   * **Background Production URL:** `http://host.docker.internal:5678/webhook/label-studio-feedback` *(local Docker)* or `https://<your-n8n-domain>/webhook/label-studio-feedback` *(Cloud)* — runs automatically in the background whenever a human clicks **Submit** or **Update** (view runs under the **Executions** tab in n8n).
+   * **Live Green Editor Canvas URL:** `http://host.docker.internal:5678/webhook-test/label-studio-feedback` — click **Listen for test event** on **`Cluster 5 -> Label Studio Feedback Webhook`**, then click **Submit** or **Update** in Label Studio to watch Cluster 5 turn green live on the canvas.
+3. **Standalone Test (PowerShell / `curl` / Postman directly to `Cluster 5 -> Label Studio Feedback Webhook`):**
    ```powershell
-   docker run -d --name label-studio -p 8080:8080 heartexlabs/label-studio:latest
+   Invoke-RestMethod -Uri "http://localhost:5678/webhook-test/label-studio-feedback" `
+     -Method POST -ContentType "application/json" `
+     -Body '{"task":{"id":1,"data":{"sample_id":"INC-2026-0043","text":"Unusual odor noticed near Storage Bay 3."}},"predictions":[{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["Medium"]}}]}],"annotation":{"result":[{"from_name":"category","value":{"choices":["Safety_Incident"]}},{"from_name":"severity","value":{"choices":["High"]}}]}}'
    ```
-2. **Create a Project & Paste the Labeling Interface XML** (**Settings -> Labeling Interface -> Code**):
+
+---
+
+## How to Run & Sign In to Label Studio (Official Options)
+
+### Label Studio Open Source (`labelstud.io`) vs. HumanSignal Cloud (`app.heartex.com`)
+* **Label Studio Open Source** ([Website](https://labelstud.io/) | [GitHub](https://github.com/HumanSignal/label-studio)) is the free, self-hosted edition you run locally or on your own server.
+* **HumanSignal Cloud** ([`app.heartex.com`](https://app.heartex.com/)) is the managed Cloud edition from the same team (formerly Heartex), with a 14-day Starter Cloud trial.
+
+### Ways to Install & Run Label Studio (per Official Repo)
+1. **Docker (Recommended for local n8n testing):**
+   ```powershell
+   docker run -it -p 8080:8080 -e SSRF_PROTECTION_ENABLED=false -v label_studio_data:/label-studio/data heartexlabs/label-studio:latest
+   ```
+2. **Docker Compose (from official `HumanSignal/label-studio` repo):**
+   Clone [`HumanSignal/label-studio`](https://github.com/HumanSignal/label-studio) and run `docker-compose up -d`.
+3. **Python (`pip`):**
+   ```bash
+   pip install label-studio
+   label-studio start
+   ```
+4. **Conda / Homebrew / Poetry (Source):**
+   * **Homebrew (macOS):** `brew install humansignal/tap/label-studio && label-studio`
+   * **Conda:** `conda create --name label-studio && conda activate label-studio && pip install label-studio && label-studio start`
+5. **HumanSignal Cloud:** Sign up at [`https://app.heartex.com/`](https://app.heartex.com/) with zero local setup.
+
+### Sign-In, Project XML & Legacy Token Setup
+1. Open `http://localhost:8080` (or `https://app.heartex.com/`) and **Sign Up / Log In** with your email and password.
+2. Create a Project and paste this XML under **Project -> Settings -> Labeling Interface -> Code**:
    ```xml
    <View>
      <Text name="text" value="$text"/>
@@ -173,105 +155,92 @@ Both editions use the **exact same REST API**, Labeling Interface XML, and Legac
      </Choices>
    </View>
    ```
-3. **Enable & Copy Your Legacy Token (Required!):**
-   * In Label Studio / HumanSignal: **Organization -> Settings -> Legacy Tokens (Enable)** -> **Account & Settings -> Legacy Token**.
-4. **Update `Set Configuration Fields` in Cluster 1 (`n8n`):**
-   * `dry_run_mode`: `false`
-   * `label_studio_url`: `http://host.docker.internal:8080` *(local Docker)* or `https://app.heartex.com` *(HumanSignal Cloud)*
-   * `label_studio_project_id`: `1` *(check your project URL `/projects/<ID>/`)*
-   * `label_studio_api_key`: `<YOUR_LEGACY_TOKEN>`
-
-> **Troubleshooting `Authorization failed — Invalid token.` in `Post Pre-Annotation to Label Studio`:**
-> If you see **`Authorization failed - please check your credentials / Invalid token.`** (even with `dry_run_mode: false`), you pasted Label Studio's newer **Personal Access Token (`eyJhbGci...`)** instead of the **Legacy Token**.
-> * **Fix:** Enable **Organization -> Settings -> Legacy Tokens**, then copy the short **Legacy Token** from **Account & Settings -> Legacy Token** into `label_studio_api_key` in **`Set Configuration Fields` (Cluster 1)**, keeping `Token {{ $('Set Configuration Fields').first().json.label_studio_api_key }}` in the header.
-5. **Connect Label Studio's Return Webhook (Cluster 5):**
-   * In Label Studio (**Project -> Settings -> Webhooks -> Add Webhook**), set Payload URL to `http://host.docker.internal:5678/webhook/label-studio-feedback` *(or your public n8n URL if using `app.heartex.com`)* and enable **`Annotation Created`**.
-   * When a human clicks **Submit** in Label Studio, Cluster 5 computes AI-vs-Human agreement and outputs a fine-tuning-ready **JSONL** entry (`fine_tuning_jsonl_entry`).
+3. **Enable & Copy Your Legacy Token:**
+   * Go to **Organization -> Settings -> Legacy Tokens (Enable)**, then **Account & Settings -> Legacy Token**, and paste it into `label_studio_api_key` in **`Cluster 1 -> Set Configuration Fields`**.
 
 ---
 
-## Optional: Enable MCP Client Interface (Cluster 2 Tool Enrichment)
+## Nodes That Execute with Empty Output or Are Deactivated by Default (Real Scenarios & Advantages)
 
-In Cluster 2, **`MCP Client Interface`** (`@n8n/n8n-nodes-langchain.mcpClientTool`) connects the **`Pre-Annotation AI Agent`** to external **Model Context Protocol (MCP)** servers over **SSE**.
+Several nodes in this workflow intentionally receive **0 items (empty output)** on certain runs or ship **deactivated** so 1-click testing works out of the box:
 
-* **Why it is deactivated by default:** Keeping it disabled lets anyone run 1-click dry-run tests immediately without needing an external MCP server.
-* **When to enable it:** Activate it when you want Gemini to look up live enterprise context *before* assigning `category`, `severity`, and `confidence_score`—for example:
-  * Querying an equipment/asset maintenance history or SOP database
-  * Looking up prior incident tickets, safety thresholds, or customer account tiers
-* **How to enable & test:**
-  1. Right-click **`MCP Client Interface`** in Cluster 2 → **Activate**.
-  2. Set **SSE Endpoint** to your MCP server URL (e.g., `http://host.docker.internal:8001/sse` for local Docker, or your hosted HTTPS SSE endpoint) and configure authentication if required.
-  3. Select which tools to expose (**All** or specific read-only lookup tools), then run the workflow—the AI Agent will call MCP tools automatically whenever extra context is needed.
+| Cluster & Node | Why Empty / Deactivated by Default | Real-World Production Additions | Key Advantages |
+| :--- | :--- | :--- | :--- |
+| **`Cluster 2 -> MCP Client Interface`** | Deactivated by default so testing works without an external MCP server | Connect via SSE to internal SOP wikis, equipment maintenance history (CMMS/Maximo), or CRM/ERP lookup MCP servers | Gives **`Cluster 2 -> Pre-Annotation AI Agent`** live enterprise context before scoring confidence, cutting false human escalations |
+| **`Cluster 4 -> Set Auto-Approved Data`** | Empty (`0 items`) when all batch records score `< 0.80` | Wire downstream to CRM/ERP write-back nodes (Odoo, ERPNext, HubSpot, Zoho, Salesforce) or PostgreSQL/Snowflake | Automates high-confidence tickets/records end-to-end with zero human bottleneck |
+| **`Cluster 4 -> Format Urgent Escalation Alert`** | Empty (`0 items`) when no record is classified `High` or `Critical` | Wire downstream to **Slack**, **Microsoft Teams**, **Email**, or **PagerDuty** | Guarantees immediate human alerting on safety, clinical, or SLA-critical incidents |
+| **`Cluster 4 -> Post Pre-Annotation to Label Studio`** / **`Cluster 4 -> Set Dry-Run Preview Data`** | Only the active `dry_run_mode` branch receives items (`If Not Dry Run Mode` sends 0 items to the other branch) | Connect **`Cluster 4 -> Set Dry-Run Preview Data`** to an internal audit log or staging queue during shadow testing | Enables safe shadow-mode validation before pushing live tasks to annotators |
+| **`Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`** | Deactivated by default so Cluster 5 works without external ML/LLM credentials | Connect to **Hugging Face Inference / AutoTrain**, **OpenAI Fine-Tuning**, **Google Vertex AI**, or a local **Ollama / Unsloth LoRA** server | Closes the active-learning loop by turning every human correction into model training or benchmarking |
+| **`Cluster 6 -> When Error Occurs`** -> **`Cluster 6 -> Set Error Alert Data`** | Idle (`0 items`) during healthy runs | Wire downstream to Slack/Email/PagerDuty and set this workflow as **Error Workflow** in n8n settings | Centralizes production reliability monitoring across automated runs |
 
 ---
 
-## Optional: Trigger ML/LLM Fine-Tuning (Step-by-Step + Examples)
+## Hugging Face ML & LLM Integration (`Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`)
 
-In Cluster 5, **`Compute AI vs Human Diff (JSONL)`** outputs a standardized chat fine-tuning object:
-```json
-{
-  "messages": [
-    { "role": "user", "content": "Unusual odor noticed near Storage Bay 3..." },
-    { "role": "assistant", "content": "{\"category\":\"Safety_Incident\",\"severity\":\"High\"}" }
-  ]
-}
-```
-The **`Optional: Trigger ML/LLM Fine-Tuning`** node is **deactivated by default** so 1-click testing never fails. To enable automated training:
+Right-click **`Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`** -> **Activate**, set `Authorization: Bearer <HF_TOKEN>` (from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)), and configure either endpoint:
 
-1. Right-click **`Optional: Trigger ML/LLM Fine-Tuning`** -> **Activate**.
-2. *(Recommended for production)* Accumulate at least **50–100+ verified JSONL entries** (e.g., appending each `fine_tuning_jsonl_entry` to a Google Sheet, S3, or local `.jsonl` file) before launching a training job.
-3. Configure **`Optional: Trigger ML/LLM Fine-Tuning`** for your chosen platform:
-
-### Option A: OpenAI Fine-Tuning API
-* **Step 1:** Upload your accumulated `.jsonl` file to `POST https://api.openai.com/v1/files` (`purpose: "fine-tune"`) to get `file-abc123`.
-* **Step 2:** Set **`Optional: Trigger ML/LLM Fine-Tuning`** to:
-  * **URL:** `https://api.openai.com/v1/fine_tuning/jobs`
-  * **Header:** `Authorization: Bearer <OPENAI_API_KEY>`
-  * **JSON Body:**
-    ```json
-    {
-      "model": "gpt-4o-mini-2024-07-18",
-      "training_file": "file-abc123"
-    }
-    ```
-
-### Option B: Google Vertex AI (Gemini Supervised Tuning)
-* **URL:** `https://us-central1-aiplatform.googleapis.com/v1/projects/<PROJECT_ID>/locations/us-central1/tuningJobs`
-* **Header:** `Authorization: Bearer <GCP_OAUTH_TOKEN>`
-* **JSON Body:**
-  ```json
-  {
-    "baseModel": "gemini-2.5-flash",
-    "supervisedTuningSpec": {
-      "trainingDatasetUri": "gs://<YOUR_BUCKET>/training_data.jsonl"
-    },
-    "tunedModelDisplayName": "incident-preannotator-v1"
-  }
+### 1. Hugging Face ML Endpoint (Zero-Shot Text Classifier — `facebook/bart-large-mnli`)
+* **Method:** `POST`
+* **URL:** `https://router.huggingface.co/hf-inference/models/facebook/bart-large-mnli`
+* **JSON Body (Expression):**
+  ```js
+  ={{ JSON.stringify({ inputs: $json.fine_tuning_jsonl_entry.messages[0].content, parameters: { candidate_labels: ["Safety_Incident", "Equipment_Maintenance", "Clinical_Triage", "Customer_Support", "Other"] } }) }}
   ```
 
-### Option C: Hugging Face AutoTrain / Hub Dataset
-* Append each `fine_tuning_jsonl_entry` to your Hugging Face Dataset repository via the Hub API, or trigger an AutoTrain space/job webhook (`POST https://api.autotrain.huggingface.co/...`) with your `HF_TOKEN`.
+### 2. Hugging Face LLM Endpoint (OpenAI-Compatible Chat Completions — `Qwen/Qwen2.5-7B-Instruct`)
+* **Method:** `POST`
+* **URL:** `https://router.huggingface.co/v1/chat/completions`
+* **JSON Body (Expression):**
+  ```js
+  ={{ JSON.stringify({ model: "Qwen/Qwen2.5-7B-Instruct", messages: [{ role: "user", content: $json.fine_tuning_jsonl_entry.messages[0].content }] }) }}
+  ```
 
-### Option D: Local Python / Ollama / Unsloth LoRA Microservice
-* Run a lightweight FastAPI server on your GPU machine (`http://host.docker.internal:8000/train`) that appends each incoming `fine_tuning_jsonl_entry` to `dataset.jsonl` and triggers an **Unsloth / QLoRA** script once `N` new human corrections are collected, then exports the GGUF weights to **Ollama** (`ollama create incident-classifier -f Modelfile`).
+### 3. Other Supported Training Targets (`Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`)
+* **OpenAI Fine-Tuning API:** `POST https://api.openai.com/v1/fine_tuning/jobs`
+* **Google Vertex AI (Gemini Supervised Tuning):** `POST https://us-central1-aiplatform.googleapis.com/v1/projects/<PROJECT_ID>/locations/us-central1/tuningJobs`
+* **Local Python / Unsloth QLoRA / Ollama:** `POST http://host.docker.internal:8000/train`
+
+### Advantages of Using `Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`
+* **Continuous Accuracy Improvement:** Every human correction captured by **`Cluster 5 -> Compute AI vs Human Diff (JSONL)`** feeds directly into model training or evaluation.
+* **Cost & Latency Distillation:** Accumulate verified JSONL examples to fine-tune smaller, faster open-source models (e.g., Qwen, Llama, or lightweight BERT/BART classifiers) that replace expensive frontier LLM calls at scale.
+* **Multi-Model Benchmarking:** Compare **`Cluster 2 -> Gemini Chat Model AI`** predictions against Hugging Face ML/LLM models and human ground truth side by side.
+* **Proprietary Domain Dataset:** Builds an auditable, domain-specific golden dataset over time.
+
+---
+
+## Real-World Production Data Sources (Enterprise Systems & Custom Applications)
+
+In production **ML, LLM/RAG, and Agentic AI** deployments, organizations extract data from these systems and route records into **`Cluster 1 -> When Webhook Triggered`** (normalized in **`Cluster 1 -> Prepare & Split Batch Items`**) or expose them as lookup tools via **`Cluster 2 -> MCP Client Interface`**:
+
+| Category | Enterprise Systems & Custom Applications | Typical Data Extracted for ML / LLM / Agents |
+| :--- | :--- | :--- |
+| **ERP & Finance** | **SAP (S/4HANA, ECC), Oracle NetSuite, Odoo, ERPNext, Microsoft Dynamics 365** | Purchase orders, vendor invoices, inventory stock levels, BOMs, production work orders, ledger entries |
+| **CRM & Revenue** | **Salesforce, HubSpot, Zoho CRM, GoHighLevel (GHL)** | Accounts, deals, call transcripts, email logs, lead activity, customer health notes |
+| **ITSM & Customer Support** | **ServiceNow, Jira / Jira Service Management, Zendesk, Freshdesk, Intercom** | Incident tickets, problem records, change requests, chat transcripts, resolution notes, KB articles |
+| **Maintenance & EAM / CMMS** | **IBM Maximo, SAP PM, Odoo Maintenance, ERPNext Maintenance** | Asset hierarchies, equipment failure logs, inspection reports, preventive maintenance schedules, SOPs |
+| **Knowledge & Collaboration** | **Confluence, SharePoint, Notion, Google Drive, Slack, Microsoft Teams** | Engineering manuals, compliance PDFs, internal wikis, incident Slack/Teams threads |
+| **Data Warehouses & Lakehouses** | **Snowflake, Databricks (Unity Catalog / MLflow), PostgreSQL (`pgvector`), BigQuery** | Consolidated cross-system tables, feature stores, vector embeddings, historical logs |
+| **HR / HCM** | **Workday** (and BambooHR / SAP SuccessFactors) | Employee profiles, org hierarchies, policy documents, onboarding requests |
+| **Custom Applications** | **Custom MES / SCADA / IoT telemetry gateways, internal FastAPI/Node/GraphQL portals, mobile inspection apps** | Sensor anomaly events, operator shift notes, custom form submissions, scanned document OCR text |
 
 ---
 
 ## Execution Previews
 
-### Published n8n Template (with Embedded YouTube Player)
-![Published n8n Template with Embedded YouTube Player](./assets/published-n8n-template.jpg)
+### 1. Full Workflow Canvas (`Editor` View)
+![Full Workflow Canvas](./assets/01-editor-canvas-overview.jpg)
 
-### Full Workflow Canvas (Editor View with Embedded YouTube Player)
-![Full Workflow Canvas with Embedded YouTube Player](./assets/canvas-with-youtube-embed.jpg)
+### 2. Manual Trigger Execution (`Cluster 1 -> When Manually Triggered` to `Cluster 4`)
+![Manual Trigger Execution](./assets/02-manual-trigger-execution.jpg)
 
-### Manual Batch Execution
-![Manual Trigger Execution](./assets/manual-trigger-execution.jpg)
+### 3. Webhook Trigger Execution (`Cluster 1 -> When Webhook Triggered` to `Cluster 4`)
+![Webhook Trigger Execution](./assets/03-webhook-trigger-execution.jpg)
 
-### Webhook Trigger Execution
-![Webhook Trigger Execution](./assets/webhook-trigger-execution.jpg)
+### 4. Cluster 5 Live Canvas Execution (`Cluster 5 -> Label Studio Feedback Webhook` Test Mode)
+![Cluster 5 Live Canvas Execution](./assets/04-cluster5-live-canvas-execution.jpg)
 
-> **Note:** The Manual and Webhook execution screenshots above were captured prior to adding the YouTube embed (`@[youtube](IqAd5MVojFo)`) to the Overview sticky note, while the published n8n template preview at the top of this section shows the final live canvas with the embedded player.
+### 5. Cluster 5 Background Execution (`Executions` Tab)
+![Cluster 5 Background Executions Tab](./assets/05-cluster5-background-executions-tab.jpg)
 
 ---
 
