@@ -244,7 +244,7 @@ In production **ML, LLM/RAG, and Agentic AI** deployments, organizations extract
 
 ---
 
-## Support, Feedback & Share
+## Please Support, Feedback & Share
 
 If this template helped you build safer Human-in-the-Loop AI pipelines:
 * **Star this repository** on GitHub so others can discover it!
@@ -261,7 +261,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 ## About the Author
 
-**Enterprise AI Solutions** — Built by a solutions architect with **15+ years of hands-on experience** across **Manufacturing, Industrial Maintenance, CRM, and ERP**, transitioning into **Enterprise Agentic AI & ML**, **RAG & LLM Evaluation**, **Human-in-the-Loop (HITL) Active Learning** (Label Studio, CVAT, Labelbox), **Computer Vision ML** (including engineering/P&ID workflows), **n8n Automation**, and **AI Apps**.
+**Enterprise AI Solutions** — Built by a **Solutions Architect** with **15+ years of hands-on experience** across **Manufacturing, Industrial Maintenance, CRM, and ERP**, transitioning into **Enterprise Agentic AI & ML**, **RAG & LLM Evaluation**, **Human-in-the-Loop (HITL) Active Learning** (Label Studio, CVAT, Labelbox), **Computer Vision ML** (including engineering/P&ID workflows), **n8n Automation**, and **AI Apps**.
 
 * **n8n Official Template:** [n8n.io/workflows/24298](https://n8n.io/workflows/24298)
 * **GitHub:** [Enterprise-AI-Solutions](https://github.com/Enterprise-AI-Solutions)
