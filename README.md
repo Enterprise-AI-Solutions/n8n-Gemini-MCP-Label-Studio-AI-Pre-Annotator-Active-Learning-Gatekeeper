@@ -214,7 +214,7 @@ In production **ML, LLM/RAG, and Agentic AI** deployments, organizations extract
 
 | Category | Enterprise Systems & Custom Applications | Typical Data Extracted for ML / LLM / Agents |
 | :--- | :--- | :--- |
-| **ERP & Finance** | **Odoo, ERPNext** | Purchase orders, vendor invoices, inventory stock levels, BOMs, production work orders, ledger entries |
+| **ERP & Finance** | **Microsoft Dynamics 365, Odoo, ERPNext** | Purchase orders, vendor invoices, inventory stock levels, BOMs, production work orders, ledger entries |
 | **CRM & Revenue** | **HubSpot, Zoho CRM, GoHighLevel (GHL)** | Accounts, deals, call transcripts, email logs, lead activity, customer health notes |
 | **ITSM & Customer Support** | **Jira / Jira Service Management, Zendesk, Freshdesk, Intercom** | Incident tickets, problem records, change requests, chat transcripts, resolution notes, KB articles |
 | **Maintenance & CMMS** | **Odoo Maintenance, ERPNext Maintenance, MaintainX / Fiix** | Asset hierarchies, equipment failure logs, inspection reports, preventive maintenance schedules, SOPs |
