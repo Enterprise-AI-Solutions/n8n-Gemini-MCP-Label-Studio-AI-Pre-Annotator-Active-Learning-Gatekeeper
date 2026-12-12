@@ -166,8 +166,8 @@ Several nodes in this workflow intentionally receive **0 items (empty output)** 
 
 | Cluster & Node | Why Empty / Deactivated by Default | Real-World Production Additions | Key Advantages |
 | :--- | :--- | :--- | :--- |
-| **`Cluster 2 -> MCP Client Interface`** | Deactivated by default so testing works without an external MCP server | Connect via SSE to internal SOP wikis, equipment maintenance history (CMMS/Maximo), or CRM/ERP lookup MCP servers | Gives **`Cluster 2 -> Pre-Annotation AI Agent`** live enterprise context before scoring confidence, cutting false human escalations |
-| **`Cluster 4 -> Set Auto-Approved Data`** | Empty (`0 items`) when all batch records score `< 0.80` | Wire downstream to CRM/ERP write-back nodes (Odoo, ERPNext, HubSpot, Zoho, Salesforce) or PostgreSQL/Snowflake | Automates high-confidence tickets/records end-to-end with zero human bottleneck |
+| **`Cluster 2 -> MCP Client Interface`** | Deactivated by default so testing works without an external MCP server | Connect via SSE to internal SOP wikis, equipment maintenance history (CMMS), or CRM/ERP lookup MCP servers | Gives **`Cluster 2 -> Pre-Annotation AI Agent`** live operational context before scoring confidence, cutting false human escalations |
+| **`Cluster 4 -> Set Auto-Approved Data`** | Empty (`0 items`) when all batch records score `< 0.80` | Wire downstream to CRM/ERP write-back nodes (Odoo, ERPNext, HubSpot, Zoho, GoHighLevel) or PostgreSQL | Automates high-confidence tickets/records end-to-end with zero human bottleneck |
 | **`Cluster 4 -> Format Urgent Escalation Alert`** | Empty (`0 items`) when no record is classified `High` or `Critical` | Wire downstream to **Slack**, **Microsoft Teams**, **Email**, or **PagerDuty** | Guarantees immediate human alerting on safety, clinical, or SLA-critical incidents |
 | **`Cluster 4 -> Post Pre-Annotation to Label Studio`** / **`Cluster 4 -> Set Dry-Run Preview Data`** | Only the active `dry_run_mode` branch receives items (`If Not Dry Run Mode` sends 0 items to the other branch) | Connect **`Cluster 4 -> Set Dry-Run Preview Data`** to an internal audit log or staging queue during shadow testing | Enables safe shadow-mode validation before pushing live tasks to annotators |
 | **`Cluster 5 -> Optional: Trigger ML/LLM Fine-Tuning`** | Deactivated by default so Cluster 5 works without external ML/LLM credentials | Connect to **Hugging Face Inference / AutoTrain**, **OpenAI Fine-Tuning**, **Google Vertex AI**, or a local **Ollama / Unsloth LoRA** server | Closes the active-learning loop by turning every human correction into model training or benchmarking |
@@ -214,13 +214,13 @@ In production **ML, LLM/RAG, and Agentic AI** deployments, organizations extract
 
 | Category | Enterprise Systems & Custom Applications | Typical Data Extracted for ML / LLM / Agents |
 | :--- | :--- | :--- |
-| **ERP & Finance** | **SAP (S/4HANA, ECC), Oracle NetSuite, Odoo, ERPNext, Microsoft Dynamics 365** | Purchase orders, vendor invoices, inventory stock levels, BOMs, production work orders, ledger entries |
-| **CRM & Revenue** | **Salesforce, HubSpot, Zoho CRM, GoHighLevel (GHL)** | Accounts, deals, call transcripts, email logs, lead activity, customer health notes |
-| **ITSM & Customer Support** | **ServiceNow, Jira / Jira Service Management, Zendesk, Freshdesk, Intercom** | Incident tickets, problem records, change requests, chat transcripts, resolution notes, KB articles |
-| **Maintenance & EAM / CMMS** | **IBM Maximo, SAP PM, Odoo Maintenance, ERPNext Maintenance** | Asset hierarchies, equipment failure logs, inspection reports, preventive maintenance schedules, SOPs |
+| **ERP & Finance** | **Odoo, ERPNext** | Purchase orders, vendor invoices, inventory stock levels, BOMs, production work orders, ledger entries |
+| **CRM & Revenue** | **HubSpot, Zoho CRM, GoHighLevel (GHL)** | Accounts, deals, call transcripts, email logs, lead activity, customer health notes |
+| **ITSM & Customer Support** | **Jira / Jira Service Management, Zendesk, Freshdesk, Intercom** | Incident tickets, problem records, change requests, chat transcripts, resolution notes, KB articles |
+| **Maintenance & CMMS** | **Odoo Maintenance, ERPNext Maintenance, MaintainX / Fiix** | Asset hierarchies, equipment failure logs, inspection reports, preventive maintenance schedules, SOPs |
 | **Knowledge & Collaboration** | **Confluence, SharePoint, Notion, Google Drive, Slack, Microsoft Teams** | Engineering manuals, compliance PDFs, internal wikis, incident Slack/Teams threads |
-| **Data Warehouses & Lakehouses** | **Snowflake, Databricks (Unity Catalog / MLflow), PostgreSQL (`pgvector`), BigQuery** | Consolidated cross-system tables, feature stores, vector embeddings, historical logs |
-| **HR / HCM** | **Workday** (and BambooHR / SAP SuccessFactors) | Employee profiles, org hierarchies, policy documents, onboarding requests |
+| **Databases & Vector Stores** | **PostgreSQL (`pgvector`), Supabase, MongoDB, Qdrant** | Structured application tables, feature stores, vector embeddings, historical logs |
+| **HR / People Ops** | **BambooHR, Gusto, Rippling** | Employee profiles, org hierarchies, policy documents, onboarding requests |
 | **Custom Applications** | **Custom MES / SCADA / IoT telemetry gateways, internal FastAPI/Node/GraphQL portals, mobile inspection apps** | Sensor anomaly events, operator shift notes, custom form submissions, scanned document OCR text |
 
 ---
@@ -230,17 +230,17 @@ In production **ML, LLM/RAG, and Agentic AI** deployments, organizations extract
 ### 1. Full Workflow Canvas (`Editor` View)
 ![Full Workflow Canvas](./assets/01-editor-canvas-overview.jpg)
 
-### 2. Manual Trigger Execution (`Cluster 1 -> When Manually Triggered` to `Cluster 4`)
+### 2. Manual Trigger Execution (Production — `Cluster 1 -> When Manually Triggered` to `Cluster 4`)
 ![Manual Trigger Execution](./assets/02-manual-trigger-execution.jpg)
 
-### 3. Webhook Trigger Execution (`Cluster 1 -> When Webhook Triggered` to `Cluster 4`)
+### 3. Webhook Trigger Execution (Production — `Cluster 1 -> When Webhook Triggered` to `Cluster 4`)
 ![Webhook Trigger Execution](./assets/03-webhook-trigger-execution.jpg)
 
-### 4. Cluster 5 Live Canvas Execution (`Cluster 5 -> Label Studio Feedback Webhook` Test Mode)
+### 4. Cluster 5 Live Canvas Execution (`Cluster 5 -> Label Studio Annotation Submitted` Test Mode)
 ![Cluster 5 Live Canvas Execution](./assets/04-cluster5-live-canvas-execution.jpg)
 
-### 5. Cluster 5 Background Execution (`Executions` Tab)
-![Cluster 5 Background Executions Tab](./assets/05-cluster5-background-executions-tab.jpg)
+### 5. Cluster 5 Production / Background Execution (`Executions` Tab)
+![Cluster 5 Production / Background Executions Tab](./assets/05-cluster5-background-executions-tab.jpg)
 
 ---
 
@@ -261,7 +261,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 ## About the Author
 
-**Enterprise AI Solutions** — Built by a solutions architect with **15+ years of hands-on experience** across **Manufacturing, Industrial Maintenance, CRM, and ERP (SAP)**, transitioning into **Enterprise Agentic AI & ML**, **RAG & LLM Evaluation**, **Human-in-the-Loop (HITL) Active Learning** (Label Studio, CVAT, Labelbox), **Computer Vision ML** (including engineering/P&ID workflows), **n8n Automation**, and **AI Apps**.
+**Enterprise AI Solutions** — Built by a solutions architect with **15+ years of hands-on experience** across **Manufacturing, Industrial Maintenance, CRM, and ERP**, transitioning into **Enterprise Agentic AI & ML**, **RAG & LLM Evaluation**, **Human-in-the-Loop (HITL) Active Learning** (Label Studio, CVAT, Labelbox), **Computer Vision ML** (including engineering/P&ID workflows), **n8n Automation**, and **AI Apps**.
 
 * **n8n Official Template:** [n8n.io/workflows/24298](https://n8n.io/workflows/24298)
 * **GitHub:** [Enterprise-AI-Solutions](https://github.com/Enterprise-AI-Solutions)
